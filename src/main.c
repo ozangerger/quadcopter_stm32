@@ -287,9 +287,11 @@ static void controller_step(const float gyro_dps[3])
     float thr_us = ARM_RUN_MIN_US + sticks.throttle * (MOTOR_MAX_US - ARM_RUN_MIN_US);
     // Normal mode: only above the throttle where the quad gets light (about 1385 us),
     // so it cannot wind up while sitting on the ground (zeroed again below it).
+    // Also frozen when tipped more than 20 degrees, so a quad lying on its side cannot wind up.
     bool integrate = arming_armed()
                      && (rig_active() ? rig_integrator_allowed() && thr_us >= RIG_I_MIN_THR_US
-                                      : thr_us >= FLIGHT_I_MIN_THR_US);
+                                      : thr_us >= FLIGHT_I_MIN_THR_US
+                                        && fabsf(r - tr) < 20.0f && fabsf(p - tp) < 20.0f);
     controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, integrate, 0.001f, &ctrl_out);
     ctrl_ms = millis();
 

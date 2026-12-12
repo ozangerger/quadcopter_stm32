@@ -58,6 +58,11 @@ are lost when the board loses power, so set them up again:
   S1-S4 = M1-M4 = CCW, CW, CCW, CW. Integrator now runs in normal mode, only
   above 1390 us average (so it cannot wind up on the ground): roll/pitch I 0.02
   limited to 15 us, yaw I 0.05 limited to 60 us. Not flown yet.
+- Sixth/seventh flight logs: integrator works (roll lean 8 -> 2-5 deg) but the
+  pitch integrator hit its 15 us limit at +11 deg lean. The centre of gravity is
+  off by about 1.5 cm toward the rear-right (rear motors need about 35 us more
+  than front), the quad drifts toward M4. The controller has to absorb that, so
+  roll/pitch I limit is now 50 us, I 0.04, frozen beyond 20 deg tilt.
 
 ## Open
 
