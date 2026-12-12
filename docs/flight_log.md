@@ -34,6 +34,9 @@ Estimate diagnostics (added to find out whether vibration biases the attitude):
 `acc_used` (samples of the 10 that passed the 1 g gate); `i2_roll`, `i2_pitch`
 (IMU2 with its own filter, deg). If `acc_roll`/`acc_pitch` or `i2_*` move away
 from `roll`/`pitch` as throttle rises, the fused angle is being biased.
+`baro_cm`: height from the DPS310 (I2C2, 32 Hz, console key `u` shows it live) above the
+pressure it read while disarmed (the reference follows the weather with a 5 s time
+constant until arming, then it is frozen). The last value is repeated between samples.
 
 `l` refuses while armed. It does nothing in rig mode, where it prints the rig
 log instead.

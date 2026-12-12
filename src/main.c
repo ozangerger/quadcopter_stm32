@@ -32,6 +32,7 @@
 #include "drivers/ibus.h"
 #include "drivers/motors.h"
 #include "drivers/vbat.h"
+#include "drivers/baro.h"
 #include "fault.h"
 #include "rig.h"
 #include "flightlog.h"
@@ -64,7 +65,7 @@ typedef struct {
 static stats_t win[NUM_IMUS];     // short window for the 10 Hz stream
 static stats_t noise[NUM_IMUS];   // 1 s window for noise stats
 
-typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_MIX, MODE_VBAT, MODE_PAUSE } out_mode_t;
+typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_MIX, MODE_VBAT, MODE_BARO, MODE_PAUSE } out_mode_t;
 
 static attitude_t att;
 static attitude_t att2;           // IMU2's own filter, only for the flight log
@@ -96,6 +97,7 @@ static uint32_t gnotch_ms;
 static bool  raw_cap;
 static float raw_thr_us;
 
+static float baro_height_cm(void);
 // Accelerometer of IMU1 summed over one log period (flight log diagnostics).
 static struct { float sum[3], nsum, nsq; unsigned n, used; } facc;
 static void facc_add(const float a[3], bool used)
@@ -124,6 +126,7 @@ static fl_extra_t facc_take(float tr, float tp)
         attitude_euler_deg(&att2, &r, &p, &y);
         x.i2_roll = r - tr; x.i2_pitch = p - tp;
     }
+    x.baro_cm = baro_height_cm();
     return x;
 }
 static controller_t ctrl;
@@ -203,7 +206,7 @@ static void print_status(void)
     }
     cal_print_status();
     console_printf("  battery %.2f V (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
-    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  l flight log  g raw capture  k id capture  h help  (DFU! = bootloader)\r\n"
+    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  u baro  l flight log  g raw capture  k id capture  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
 }
 
@@ -354,6 +357,51 @@ static float batt_throttle_gain(void)
 }
 
 // One controller step. Sticks are centred and throttle zero without a radio link.
+// ---- Barometer (DPS310): pressure, temperature and height above the pressure at the start of
+// the measurement (key u). The 32-sample window gives the noise in centimetres.
+#define BARO_WIN 32
+static float baro_pa, baro_tc, baro_p0, baro_hist[BARO_WIN];
+static unsigned baro_ref_n, baro_count, baro_rate_n;
+static uint32_t baro_rate_t0;
+static float baro_rate_hz;
+
+static void baro_task(uint32_t now)
+{
+    float pa, tc;
+    if (!baro_poll(&pa, &tc)) return;
+    baro_pa = pa; baro_tc = tc;
+    if (baro_ref_n < 16) {                           // reference = mean of the first 16 samples
+        baro_p0 = baro_ref_n == 0 ? pa : baro_p0 + (pa - baro_p0) / (baro_ref_n + 1);
+        baro_ref_n++;
+    } else if (!arming_armed()) {
+        baro_p0 += (pa - baro_p0) * (1.0f / 160.0f);  // disarmed: follow the weather, tau 5 s
+    }
+    baro_hist[baro_count++ % BARO_WIN] = baro_height_m(pa, baro_p0);
+    baro_rate_n++;
+    if (now - baro_rate_t0 >= 1000) { baro_rate_hz = baro_rate_n * 1000.0f / (now - baro_rate_t0); baro_rate_n = 0; baro_rate_t0 = now; }
+}
+
+static float baro_height_cm(void)
+{
+    return baro_ok() && baro_ref_n >= 16 ? baro_height_m(baro_pa, baro_p0) * 100.0f : 0.0f;
+}
+
+static void print_baro(void)
+{
+    if (!baro_ok()) { console_printf("baro: not found (I2C2 0x76)\r\n"); return; }
+    unsigned n = baro_count < BARO_WIN ? baro_count : BARO_WIN;
+    float mean = 0, var = 0;
+    for (unsigned i = 0; i < n; i++) mean += baro_hist[i];
+    if (n) mean /= n;
+    for (unsigned i = 0; i < n; i++) var += (baro_hist[i] - mean) * (baro_hist[i] - mean);
+    float sd = n > 1 ? sqrtf(var / (n - 1)) : 0;
+    console_printf("baro %9.2f Pa  %5.1f C  height %7.1f cm  noise(1s) %4.1f cm  %4.1f Hz\r\n",
+                   baro_pa, baro_tc, baro_height_m(baro_pa, baro_p0) * 100.0f, sd * 100.0f, baro_rate_hz);
+    console_printf("  i2c ok %u err %u  raw %02x%02x%02x %02x%02x%02x %02x%02x %02x\r\n", baro_dbg.ok, baro_dbg.err,
+                   baro_dbg.raw[0], baro_dbg.raw[1], baro_dbg.raw[2], baro_dbg.raw[3], baro_dbg.raw[4],
+                   baro_dbg.raw[5], baro_dbg.raw[6], baro_dbg.raw[7], baro_dbg.raw[8]);
+}
+
 static void controller_step(const float gyro_dps[3])
 {
     ibus_state_t rc;
@@ -659,6 +707,7 @@ static void handle_key(int c)
     case 'a': mode = MODE_ATT;   break;
     case 'm': mode = MODE_MIX;   break;
     case 'v': mode = MODE_VBAT;  break;
+    case 'u': mode = MODE_BARO; baro_ref_n = 0; break;
     case 'p': mode = MODE_PAUSE; console_printf("paused\r\n"); break;
     case 'i': imus_init(); print_status(); break;
     case 'd': debug_dump(); break;
@@ -798,6 +847,7 @@ int main(void)
     __enable_irq();
     if (watchdog_take_bootloader_request()) reboot_to_bootloader();
     if (!fault_safe_mode()) imus_init();
+    baro_init();
     bool imu_ok[NUM_IMUS] = { imus[0].ok, imus[1].ok };
     cal_boot_start(imu_ok);
     attitude_init(&att, ATT_KP);
@@ -827,6 +877,7 @@ int main(void)
         int c = console_getc();
         if (c >= 0) handle_key(c);
 
+        baro_task(millis());                              // every pass: the I2C bytes need quick service
         uint32_t now = millis();
         if (now == last_ms) continue;
         last_ms = now;
@@ -911,6 +962,10 @@ int main(void)
         if (mode == MODE_VBAT && now - last_print >= 200) {
             last_print = now;
             console_printf("battery %6.2f V  (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
+        }
+        if (mode == MODE_BARO && now - last_print >= 200) {
+            last_print = now;
+            print_baro();
         }
         if (mode == MODE_MIX && now - last_print >= 100) {
             last_print = now;

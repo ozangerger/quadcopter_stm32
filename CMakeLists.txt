@@ -31,6 +31,8 @@ add_executable(fw.elf
   src/syscalls.c
   src/fault.c
   src/drivers/spi.c
+  src/drivers/i2c.c
+  src/drivers/baro.c
   src/drivers/icm426xx.c
   src/drivers/ibus.c
   src/drivers/motors.c

@@ -19,6 +19,7 @@ typedef struct {
     float acc_vib_g;             // std of |accel| over the period, in g (vibration)
     float acc_used;              // samples in the period that passed the 1 g gate (0..FLIGHTLOG_MS)
     float i2_roll, i2_pitch;     // deg, IMU2 fused attitude (level trim applied)
+    float baro_cm;               // cm above the pressure measured while disarmed (DPS310)
 } fl_extra_t;
 
 void flightlog_clear(void);

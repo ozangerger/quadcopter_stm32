@@ -21,6 +21,7 @@ typedef struct {
     int16_t acc_vib;                // 0.1 mg, std of |accel|
     int16_t acc_used;               // samples per log period that passed the 1 g gate (0..FLIGHTLOG_MS)
     int16_t i2_roll, i2_pitch;      // 0.1 deg, IMU2
+    int16_t baro_cm;                // cm above the disarmed pressure
 } sample_t;
 
 // AXI SRAM (see the linker script): DTCM is nearly full, and no DMA touches this.
@@ -150,6 +151,7 @@ void flightlog_add(float roll_deg, float pitch_deg, const float gyro_dps[3],
     s->acc_used  = i16(x->acc_used);
     s->i2_roll   = i16(x->i2_roll * 10);
     s->i2_pitch  = i16(x->i2_pitch * 10);
+    s->baro_cm   = i16(x->baro_cm);
     next = (next + 1) % FLIGHTLOG_LEN;
     if (count < FLIGHTLOG_LEN) count++;
 }
@@ -162,7 +164,7 @@ void flightlog_dump_start(const char *why)
                    why, count, FLIGHTLOG_MS);
     console_printf("F,ms,roll,pitch,sp_roll,sp_pitch,gyro_r,gyro_p,rate_r,rate_p,"
                    "tq_r_us,tq_p_us,gyro_z,sp_z,rate_z,tq_y_us,int_r_us,int_p_us,int_y_us,thr_us,m1,m2,m3,m4,vbat,"
-                   "acc_roll,acc_pitch,acc_norm_mg,acc_vib_mg,acc_used,i2_roll,i2_pitch\r\n");
+                   "acc_roll,acc_pitch,acc_norm_mg,acc_vib_mg,acc_used,i2_roll,i2_pitch,baro_cm\r\n");
     if (!count) console_printf("F end\r\n");
 }
 
@@ -188,7 +190,7 @@ void flightlog_dump_tick(void)
     }
     for (int n = 0; n < LINES_PER_TICK && dump_left; n++) {
         const sample_t *s = &buf[dump_pos];
-        console_printf("F,%u,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%d,%d,%d,%d,%d,%.2f,%.1f,%.1f,%d,%.1f,%d,%.1f,%.1f\r\n",
+        console_printf("F,%u,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%d,%d,%d,%d,%d,%.2f,%.1f,%.1f,%d,%.1f,%d,%.1f,%.1f,%d\r\n",
                        (count - dump_left) * FLIGHTLOG_MS,
                        s->roll / 10.0f, s->pitch / 10.0f, s->sp_roll / 10.0f, s->sp_pitch / 10.0f,
                        s->gyro_r / 10.0f, s->gyro_p / 10.0f, s->rate_r / 10.0f, s->rate_p / 10.0f,
@@ -197,7 +199,7 @@ void flightlog_dump_tick(void)
                        s->int_r / 10.0f, s->int_p / 10.0f, s->int_y / 10.0f, s->thr,
                        s->m[0], s->m[1], s->m[2], s->m[3], s->vbat / 100.0f,
                        s->acc_roll / 10.0f, s->acc_pitch / 10.0f, s->acc_norm, s->acc_vib / 10.0f,
-                       s->acc_used, s->i2_roll / 10.0f, s->i2_pitch / 10.0f);
+                       s->acc_used, s->i2_roll / 10.0f, s->i2_pitch / 10.0f, s->baro_cm);
         dump_pos = (dump_pos + 1) % FLIGHTLOG_LEN;
         if (--dump_left == 0) console_printf("F end\r\n");
     }
