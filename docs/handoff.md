@@ -35,6 +35,11 @@ are lost when the board loses power, so set them up again:
   cut-off; no record of it, the USB cable was unplugged.
 - Normal mode now keeps a flight log on the board: see
   [flight_log.md](flight_log.md). Type `l` after the run with USB plugged in.
+- First flight log (2026-12-12): yaw was weak (P-only, no integrator): the quad
+  turned CCW once light, the yaw output went to about 137 us per motor. Roll
+  crept to 15 degrees and pitch ran away to 16 degrees as it lifted; SwA cut it
+  at 16 s. Default gains changed after that: roll/pitch rate P 0.0337, angle P
+  4.5, yaw rate P 0.2 (they were 0.01, 3, 0.1). Not yet flown with them.
 
 ## Open
 

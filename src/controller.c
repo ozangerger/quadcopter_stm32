@@ -14,10 +14,10 @@
 #define DEADBAND_US    8
 
 static const ctrl_gains_t FIRST_GAINS = {
-    .kp = { 0.01f,   0.01f,   0.1f  },
+    .kp = { 0.0337f, 0.0337f, 0.2f  },   // roll/pitch from the rig (2026-12-12), yaw doubled
     .ki = { 0.005f,  0.005f,  0.05f },
     .kd = { 0.0005f, 0.0005f, 0.0f  },
-    .angle_p = 3.0f,
+    .angle_p = 4.5f,
 };
 
 // Columns: roll, pitch, yaw (docs/control.md "Mixer").
