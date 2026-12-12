@@ -45,6 +45,8 @@ are lost when the board loses power, so set them up again:
   crept to 15 degrees and pitch ran away to 16 degrees as it lifted; SwA cut it
   at 16 s. Default gains changed after that: roll/pitch rate P 0.0337, angle P
   4.5, yaw rate P 0.2 (they were 0.01, 3, 0.1). Not yet flown with them.
+  After the wiring fix they were reset to rate P 0.02, angle P 3, yaw P 0.1 and
+  need to be tuned again.
 
 ## Open
 
