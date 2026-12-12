@@ -103,6 +103,12 @@ void cal_rc_update(const ibus_state_t *rc, uint32_t now)
     start_all(level);
 }
 
+void cal_rc_reset(void)
+{
+    sw_pos = SWC_UNKNOWN;
+    sw_armed = false;
+}
+
 bool cal_busy(void)
 {
     for (int i = 0; i < CAL_NUM_IMUS; i++)

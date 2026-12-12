@@ -187,7 +187,7 @@ Code: `src/estimation/gyro_cal.c` (window statistics), `src/cal_manager.c`
 | SwC middle: gyro             | done, tested                                   |
 | SwC down: gyro + level trim  | done, tested; trim is applied to roll/pitch    |
 | Level trim saved to flash    | **not yet**: RAM only, lost at power-off       |
-| Arming blocked until calibrated | not yet (no arming code)                    |
+| Arming blocked until calibrated | done (boot gyro calibration, `src/arming.c`) |
 
 Bench test: SwC middle and down both trigger after a 0.5 s hold; IMU biases
 repeat to within 0.003 °/s between runs; level trim measured roll +1.10°,

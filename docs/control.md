@@ -170,6 +170,25 @@ later addition.
 | VBAT < 3.5 V/cell (10.5 V)                     | warning (LED/buzzer)           |
 | VBAT < 3.3 V/cell (9.9 V)                      | land                           |
 
+### Implemented so far (bench stage, props off)
+
+`src/arming.c`: open-loop throttle, no stabilisation.
+
+- SwA (CH5) up = disarmed. Moving it down arms, if the radio link is OK, the
+  throttle is low, the gyro is calibrated, tilt is under 25° and no motor test
+  or ESC calibration is running. After a refusal, a disarm or a link loss, SwA
+  has to go up again first.
+- Armed: stick at the bottom (≤ 1050) = motors stopped; above that all four get
+  1100–1400 µs.
+- SwA up or link loss disarms at once. If the main loop stalls for 100 ms the
+  outputs drop to 1000 µs and the board disarms.
+- Disarmed, the outputs send 1000 µs from boot so the ESCs can arm.
+- Blue LED blinks fast while armed.
+- Bench tested 2026-12-12, props off, all four motors: arm, throttle, disarm,
+  refusal with high throttle and link-loss disarm. The receiver takes about 3 s
+  to report a switched-off transmitter, so SwA is the way to stop.
+- Not yet: battery voltage check, tilt crash disarm, hardware watchdog.
+
 ## Bring-up order
 
 1. Props off, USB motor test: spin each output alone, record position and

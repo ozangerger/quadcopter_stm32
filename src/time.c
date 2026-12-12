@@ -1,16 +1,19 @@
 #include "time.h"
 #include "board.h"
+#include "drivers/motors.h"
 
 static volatile uint32_t ms_ticks;
 
 void SysTick_Handler(void)
 {
     ms_ticks++;
+    motors_guard_tick();
 }
 
 void time_init(void)
 {
     SysTick_Config(SYSCLK_HZ / 1000);
+    NVIC_SetPriority(SysTick_IRQn, 2);   // above USB and iBUS: the motor stall guard runs here
 
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->LAR = 0xC5ACCE55;            // unlock DWT on Cortex-M7

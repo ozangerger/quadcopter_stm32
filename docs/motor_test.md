@@ -39,7 +39,7 @@ wires to the ESC (battery unplugged).
    again. SimonK ESCs that were never calibrated may need ~1150 µs to start.
 6. Note which motor turned and its direction seen from above.
 7. Repeat with `2`, `3`, `4`.
-8. Press `q` (outputs off), then unplug the battery.
+8. Press `q` (leave the test, outputs back to 1000 µs), then unplug the battery.
 
 Other keys: `0` resets to 1100 µs, `w` checks the output pins, `f` toggles
 the 400/50 Hz frame. Any key other than these, `1`–`4` and `+`/`-` stops the motors at once. Unplugging

@@ -1,5 +1,7 @@
 // Bench firmware: reads both IMUs at 1 kHz, calibrates the gyros, runs the
-// attitude estimate, reads the receiver, and streams it all over USB.
+// attitude estimate, reads the receiver, streams it all over USB, and drives the
+// motors open-loop from the transmitter when armed (arming.h). PROPS OFF.
+// Motor outputs send 1000 us from boot so the ESCs can arm.
 //
 // Console keys:
 //   b  body-axis stream, 10 Hz (default)    r  raw chip-axis stream, 10 Hz
@@ -12,8 +14,9 @@
 //      battery unplugged at the start (docs/calibration.md section 1)
 //   MOTORS!  (typed exactly) motor test mode, PROPS OFF:
 //      1-4 spin S1-S4 alone for 3 s, +/- test throttle (0 = reset to 1100),
-//      w pin self-test, q outputs off,
+//      w pin self-test, q leave motor test,
 //      any other key stops the motors
+#include "arming.h"
 #include "board.h"
 #include "clock.h"
 #include "console.h"
@@ -228,6 +231,7 @@ static void print_rc(void)
                        (unsigned long)rc.uart_errors, (unsigned long)rc.checksum_errors);
         return;
     }
+    console_printf("%s %4u us | ", arming_armed() ? "ARMED" : "disarmed", arming_output_us());
     console_printf("R %4u P %4u T %4u Y %4u | CH5 %4u CH6 %4u CH7 %4u CH8 %4u CH9 %4u CH10 %4u"
                    " | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
                    rc.ch[0], rc.ch[1], rc.ch[2], rc.ch[3], rc.ch[4], rc.ch[5],
@@ -258,6 +262,7 @@ static void print_attitude(void)
 static uint16_t mt_us = MT_DEFAULT_US;
 static int      mt_spin = -1;           // output being spun, -1 = none
 static uint32_t mt_until;
+static bool     mt_active;
 
 static void motor_test_stop_spin(const char *why)
 {
@@ -268,27 +273,30 @@ static void motor_test_stop_spin(const char *why)
 
 static void motor_test_off(const char *why)
 {
-    if (!motors_enabled()) return;
+    if (!mt_active) return;
+    mt_active = false;
     mt_spin = -1;
-    motors_enable(false);
-    console_printf("motor test: outputs OFF (%s)\r\n", why);
+    motors_all_min();
+    console_printf("motor test: ended, outputs at %u us (%s)\r\n", MOTOR_MIN_US, why);
 }
 
 static void motor_test_on(void)
 {
     motors_enable(true);
+    motors_all_min();
+    mt_active = true;
     mt_spin = -1;
     console_printf("\r\n*** MOTOR TEST: PROPS MUST BE OFF ***\r\n"
                    "Outputs on at %u us, %lu Hz frame (f toggles 400/50): ESCs arm (beeps) once the battery is in.\r\n"
                    "1-4 spin S1-S4 for 3 s at %u us, +/- change by 10 us (max %u), 0 reset, w pin check,\r\n"
-                   "q outputs off, any other key stops.\r\n",
+                   "q leaves the test, any other key stops.\r\n",
                    MOTOR_MIN_US, (unsigned long)motors_frame_hz(), mt_us, MT_MAX_US);
 }
 
 // Returns true if the key was a motor-test command.
 static bool motor_test_key(int c)
 {
-    if (!motors_enabled()) return false;
+    if (!mt_active) return false;
     if (c >= '1' && c <= '4') {
         motors_all_min();
         mt_spin = c - '1';
@@ -342,6 +350,7 @@ static void escal_set_all(uint16_t us)
 
 static void escal_start(void)
 {
+    mt_active = false;
     mt_spin = -1;
     motors_enable(false);
     ec_state = EC_CONFIRM;
@@ -349,7 +358,7 @@ static void escal_start(void)
     ec_len = 0;
     console_printf("\r\n*** ESC CALIBRATION ***\r\n"
                    "Props OFF, frame held, battery UNPLUGGED.\r\n"
-                   "If an ESC has calibration disabled, it will spin at FULL throttle.\r\n"
+                   "With the battery in, or on an ESC with calibration disabled, motors spin at FULL throttle.\r\n"
                    "Type YES and Enter to continue, anything else cancels.\r\n");
 }
 
@@ -404,7 +413,8 @@ static bool escal_key(int c)
     case EC_LOW:
         if (c == 'q') {
             ec_state = EC_IDLE;
-            motor_test_off("calibration done");
+            motors_all_min();
+            console_printf("esccal: done\r\n");
         }
         return true;                          // output stays locked at minimum
     }
@@ -437,9 +447,17 @@ static void handle_key(int c)
 {
     static unsigned dfu_pos, mot_pos, cal_pos;
     if (escal_key(c)) return;                 // calibration owns the keyboard while it runs
-    if (seq_step("DFU!", &dfu_pos, c)) { motor_test_off("bootloader"); reboot_to_bootloader(); }
-    if (seq_step("MOTORS!", &mot_pos, c)) { motor_test_on(); return; }
-    if (seq_step("ESCCAL!", &cal_pos, c)) { escal_start(); return; }
+    if (seq_step("DFU!", &dfu_pos, c)) {
+        arming_disarm("bootloader");
+        motors_enable(false);
+        reboot_to_bootloader();
+    }
+    bool test = seq_step("MOTORS!", &mot_pos, c);
+    bool cal  = seq_step("ESCCAL!", &cal_pos, c);
+    if ((test || cal) && arming_armed()) { console_printf("disarm first (SwA up)\r\n"); return; }
+    if (test) { motor_test_on(); return; }
+    if (cal)  { escal_start(); return; }
+    if (arming_armed() && c && strchr("idfh?", c)) return;             // would disturb the loop
     if (motor_test_key(c)) return;
 
     switch (c) {
@@ -520,6 +538,31 @@ static void reset_leftovers(void)
     RCC->AHB1RSTR &= ~RCC_AHB1RSTR_USB2OTGFSRST;
 }
 
+// Why the board must not arm right now, or NULL.
+static const char *arm_blocker(void)
+{
+    if (mt_active || ec_state != EC_IDLE) return "motor test or ESC calibration running";
+    if (cal_busy()) return "calibrating";
+    if (!cal_gyro_ready(0) || !att.initialised) return "gyro not calibrated";
+    float r, p, y, tr, tp;
+    attitude_euler_deg(&att, &r, &p, &y);
+    cal_level_trim(&tr, &tp);
+    if (fabsf(r - tr) > 25.0f || fabsf(p - tp) > 25.0f) return "tilted more than 25 deg";
+    return 0;
+}
+
+// Arming, then the motor outputs, unless the motor test or ESC calibration owns them.
+static void flight_outputs_update(uint32_t now, bool stalled)
+{
+    if (stalled) arming_disarm("main loop stalled");
+    ibus_state_t rc;
+    ibus_get(&rc);
+    arming_update(&rc, now, arm_blocker());
+    if (mt_active || ec_state != EC_IDLE) return;
+    motors_enable(true);
+    for (unsigned i = 0; i < MOTOR_COUNT; i++) motors_set_us(i, arming_output_us());
+}
+
 int main(void)
 {
     fault_boot_check();
@@ -544,12 +587,12 @@ int main(void)
         console_task();
 
         bool conn = console_connected();
-        if (conn && !was_connected) {
+        if (conn && !was_connected && !arming_armed()) {
             delay_ms(50);              // let the terminal settle
             print_status();
         }
         if (!conn && was_connected) {
-            if (ec_state != EC_IDLE) { escal_set_all(MOTOR_MIN_US); ec_state = EC_IDLE; }
+            if (ec_state != EC_IDLE) escal_finish("USB disconnected");
             motor_test_off("USB disconnected");
         }
         was_connected = conn;
@@ -560,6 +603,7 @@ int main(void)
         uint32_t now = millis();
         if (now == last_ms) continue;
         last_ms = now;
+        bool stalled = motors_heartbeat();
         if (mt_spin >= 0 && (int32_t)(now - mt_until) >= 0) motor_test_stop_spin("3 s done");
         escal_tick(now);
         static bool healthy;
@@ -584,6 +628,8 @@ int main(void)
             }
         }
 
+        flight_outputs_update(now, stalled);
+
         if ((mode == MODE_BODY || mode == MODE_RAW) && now - last_print >= 100) {
             last_print = now;
             print_stream();
@@ -599,7 +645,8 @@ int main(void)
         if (now % 10 == 0) {                             // 100 Hz: radio switch triggers
             ibus_state_t rc;
             ibus_get(&rc);
-            cal_rc_update(&rc, now);
+            if (arming_armed()) cal_rc_reset();          // no calibration with motors live
+            else cal_rc_update(&rc, now);
         }
         if (mode == MODE_NOISE && now - last_noise >= 1000) {
             last_noise = now;
@@ -607,10 +654,10 @@ int main(void)
         }
 
         // LEDs: red = all IMUs OK; blue = heartbeat: 1 Hz normal, 4 Hz while
-        // calibrating, 10 Hz if an IMU failed.
+        // calibrating, 10 Hz when armed or if an IMU failed.
         bool all_ok = imus[0].ok && imus[1].ok;
         gpio_write(LED_GREEN_PORT, LED_GREEN_PIN, all_ok);
-        uint32_t period = !all_ok ? 50u : cal_busy() ? 125u : 500u;
+        uint32_t period = (!all_ok || arming_armed()) ? 50u : cal_busy() ? 125u : 500u;
         if (now - last_led >= period) {
             last_led = now;
             gpio_toggle(LED_BLUE_PORT, LED_BLUE_PIN);

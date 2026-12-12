@@ -25,6 +25,8 @@ static const motor_out_t out[MOTOR_COUNT] = {
 static bool enabled;
 static uint32_t frame_hz = FRAME_HZ_DEFAULT;
 static uint16_t value[MOTOR_COUNT];
+static volatile uint32_t stale_ms;
+static volatile bool     guard_fired;
 
 static void pins_low(void)
 {
@@ -108,6 +110,22 @@ void motors_all_min(void)
 }
 
 uint16_t motors_get_us(unsigned idx) { return idx < MOTOR_COUNT ? value[idx] : 0; }
+
+void motors_guard_tick(void)
+{
+    if (!enabled || stale_ms > MOTOR_STALL_MS) return;
+    if (++stale_ms <= MOTOR_STALL_MS) return;
+    for (unsigned i = 0; i < MOTOR_COUNT; i++) *out[i].ccr = MOTOR_MIN_US;
+    guard_fired = true;
+}
+
+bool motors_heartbeat(void)
+{
+    stale_ms = 0;
+    bool fired = guard_fired;
+    guard_fired = false;
+    return fired;
+}
 
 void motors_pin_check(unsigned idx, uint32_t ms, motor_pin_check_t *r)
 {

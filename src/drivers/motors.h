@@ -21,6 +21,13 @@ void motors_set_us(unsigned idx, uint16_t us);
 void motors_all_min(void);
 uint16_t motors_get_us(unsigned idx);
 
+// Stall guard. The main loop calls motors_heartbeat() every millisecond and the
+// SysTick interrupt calls motors_guard_tick(). After MOTOR_STALL_MS without a
+// heartbeat every output drops to MOTOR_MIN_US.
+#define MOTOR_STALL_MS 100u
+void motors_guard_tick(void);
+bool motors_heartbeat(void);   // true if the guard fired since the last call
+
 // Self-test: sample the output pin's input register for `ms` milliseconds and
 // measure what is really on the pin.
 typedef struct {
