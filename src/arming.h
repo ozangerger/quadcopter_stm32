@@ -17,6 +17,8 @@
 #define ARM_TILT_MAX_DEG    70.0f   // tilted further than this ...
 #define ARM_TILT_MS         500u    // ... for this long: disarm
 
+// Tilt cut-off; the default is ARM_TILT_MAX_DEG for ARM_TILT_MS.
+void arming_set_tilt_limit(float deg, uint32_t ms);
 // Call every millisecond. `blocker` is why the board may not arm now, or NULL.
 // `tilt_deg` is the angle of the frame away from level.
 void arming_update(const ibus_state_t *rc, uint32_t now_ms, const char *blocker, float tilt_deg);

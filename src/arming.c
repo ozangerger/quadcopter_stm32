@@ -14,6 +14,10 @@ static float    throttle;       // 0 = stick low
 static bool     running;        // armed and stick up
 static bool     tilted;
 static uint32_t tilted_since;
+static float    tilt_max = ARM_TILT_MAX_DEG;
+static uint32_t tilt_ms  = ARM_TILT_MS;
+
+void arming_set_tilt_limit(float deg, uint32_t ms) { tilt_max = deg; tilt_ms = ms; }
 
 static float stick_to_throttle(uint16_t stick)
 {
@@ -44,12 +48,12 @@ void arming_update(const ibus_state_t *rc, uint32_t now_ms, const char *blocker,
             sw_was_up = sw <= SW_UP_MAX_US;
             return;
         }
-        if (tilt_deg <= ARM_TILT_MAX_DEG) {
+        if (tilt_deg <= tilt_max) {
             tilted = false;
         } else if (!tilted) {
             tilted = true;
             tilted_since = now_ms;
-        } else if (now_ms - tilted_since >= ARM_TILT_MS) {
+        } else if (now_ms - tilted_since >= tilt_ms) {
             arming_disarm("tilted too far");
             return;
         }

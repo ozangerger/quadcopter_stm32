@@ -9,6 +9,8 @@
 //   c  RC channels from iBUS, 10 Hz        a  attitude (roll/pitch/yaw), 10 Hz
 //   i  re-initialise IMUs                   h  help
 //   m  stabiliser view: what the mixer asks of each motor, armed or not
+//   v  battery voltage, 5 Hz
+//   RIG!  (typed exactly) single-axis rig tuning, PROPS ON (docs/rig_test.md)
 //   d  raw SPI register dump
 //   DFU!  (typed exactly) reboot into the DFU bootloader for flashing
 //   ESCCAL!  (typed exactly) ESC throttle-range calibration, PROPS OFF,
@@ -18,6 +20,7 @@
 //      w pin self-test, q leave motor test,
 //      any other key stops the motors
 #include "arming.h"
+#include "battery.h"
 #include "board.h"
 #include "clock.h"
 #include "console.h"
@@ -28,7 +31,9 @@
 #include "drivers/spi.h"
 #include "drivers/ibus.h"
 #include "drivers/motors.h"
+#include "drivers/vbat.h"
 #include "fault.h"
+#include "rig.h"
 #include "cal_manager.h"
 #include "watchdog.h"
 #include "estimation/attitude.h"
@@ -56,7 +61,7 @@ typedef struct {
 static stats_t win[NUM_IMUS];     // short window for the 10 Hz stream
 static stats_t noise[NUM_IMUS];   // 1 s window for noise stats
 
-typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_MIX, MODE_PAUSE } out_mode_t;
+typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_MIX, MODE_VBAT, MODE_PAUSE } out_mode_t;
 
 static attitude_t att;
 static controller_t ctrl;
@@ -135,7 +140,8 @@ static void print_status(void)
                        imus[i].ok ? "OK" : "FAIL");
     }
     cal_print_status();
-    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  h help  (DFU! = bootloader)\r\n"
+    console_printf("  battery %.2f V (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
+    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
 }
 
@@ -239,8 +245,8 @@ static void print_rc(void)
                        (unsigned long)rc.uart_errors, (unsigned long)rc.checksum_errors);
         return;
     }
-    console_printf("%s M %4u %4u %4u %4u | ", arming_armed() ? "ARMED" : "disarmed",
-                   motor_cmd[0], motor_cmd[1], motor_cmd[2], motor_cmd[3]);
+    console_printf("%s M %4u %4u %4u %4u | %.1f V | ", arming_armed() ? "ARMED" : "disarmed",
+                   motor_cmd[0], motor_cmd[1], motor_cmd[2], motor_cmd[3], battery_volts());
     console_printf("R %4u P %4u T %4u Y %4u | CH5 %4u CH6 %4u CH7 %4u CH8 %4u CH9 %4u CH10 %4u"
                    " | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
                    rc.ch[0], rc.ch[1], rc.ch[2], rc.ch[3], rc.ch[4], rc.ch[5],
@@ -275,8 +281,22 @@ static void controller_step(const float gyro_dps[3])
     attitude_euler_deg(&att, &r, &p, &y);
     cal_level_trim(&tr, &tp);
     sticks.throttle = arming_throttle();           // 0 while disarmed, bench limited
-    controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, false, 0.001f, &ctrl_out);
+    // The integrator only runs on the rig: otherwise there is no telling whether
+    // the quad is free to move, and it would wind up.
+    float thr_us = MOTOR_MIN_US + 100 + sticks.throttle * (MOTOR_MAX_US - ARM_RUN_MIN_US);
+    bool integrate = rig_active() && arming_armed() && thr_us >= RIG_I_MIN_THR_US;
+    controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, integrate, 0.001f, &ctrl_out);
     ctrl_ms = millis();
+
+    static uint32_t log_tick;
+    static bool was_armed;
+    if (arming_armed() && !was_armed) rig_log_clear();
+    was_armed = arming_armed();
+    if (rig_active() && arming_armed() && sticks.throttle > 0 && ++log_tick >= RIG_LOG_MS) {
+        log_tick = 0;
+        unsigned a = rig_axis_index();
+        rig_log_add(&ctrl_out, a ? p - tp : r - tr, gyro_dps[a], thr_us);
+    }
 }
 
 // Each motor's difference from the average, in us, and which ones are above it.
@@ -419,7 +439,11 @@ static bool escal_key(int c)
         return false;
     case EC_CONFIRM:
         if (c == '\r' || c == '\n') {
-            if (ec_len == 3 && ec_buf[0] == 'Y' && ec_buf[1] == 'E' && ec_buf[2] == 'S') {
+            if (battery_state() != BATT_ABSENT) {
+                ec_state = EC_IDLE;
+                console_printf("\r\nesccal: cancelled, unplug the battery first (%.1f V seen)\r\n",
+                               battery_volts());
+            } else if (ec_len == 3 && ec_buf[0] == 'Y' && ec_buf[1] == 'E' && ec_buf[2] == 'S') {
                 motors_enable(true);
                 escal_set_all(MOTOR_MAX_US);
                 ec_state = EC_HIGH;
@@ -486,7 +510,7 @@ static bool seq_step(const char *seq, unsigned *pos, int c)
 
 static void handle_key(int c)
 {
-    static unsigned dfu_pos, mot_pos, cal_pos;
+    static unsigned dfu_pos, mot_pos, cal_pos, rig_pos;
     if (escal_key(c)) return;                 // calibration owns the keyboard while it runs
     if (seq_step("DFU!", &dfu_pos, c)) {
         arming_disarm("bootloader");
@@ -496,7 +520,14 @@ static void handle_key(int c)
     }
     bool test = seq_step("MOTORS!", &mot_pos, c);
     bool cal  = seq_step("ESCCAL!", &cal_pos, c);
-    if ((test || cal) && arming_armed()) { console_printf("disarm first (SwA up)\r\n"); return; }
+    bool rig  = seq_step("RIG!", &rig_pos, c);
+    if ((test || cal || rig) && arming_armed()) { console_printf("disarm first (SwA up)\r\n"); return; }
+    if ((test || cal) && rig_active()) {                      // they assume no props
+        console_printf("leave rig mode first (q), and take the props off\r\n");
+        return;
+    }
+    if (rig) { motor_test_off("rig mode"); mode = MODE_PAUSE; rig_enter(&ctrl); return; }
+    if (rig_key(c, &ctrl, arming_armed())) return;
     if (test) { motor_test_on(); return; }
     if (cal)  { escal_start(); return; }
     if (arming_armed() && c && strchr("idfh?", c)) return;             // would disturb the loop
@@ -513,6 +544,7 @@ static void handle_key(int c)
         break;
     case 'a': mode = MODE_ATT;   break;
     case 'm': mode = MODE_MIX;   break;
+    case 'v': mode = MODE_VBAT;  break;
     case 'p': mode = MODE_PAUSE; console_printf("paused\r\n"); break;
     case 'i': imus_init(); print_status(); break;
     case 'd': debug_dump(); break;
@@ -591,7 +623,19 @@ static const char *arm_blocker(void)
     attitude_euler_deg(&att, &r, &p, &y);
     cal_level_trim(&tr, &tp);
     if (fabsf(r - tr) > 25.0f || fabsf(p - tp) > 25.0f) return "tilted more than 25 deg";
-    return 0;
+    return battery_arm_blocker(console_connected());
+}
+
+// 50 Hz: sample the battery and report changes of state.
+static void battery_update(uint32_t now)
+{
+    float v;
+    if (!vbat_poll(&v)) return;
+    batt_state_t before = battery_state();
+    battery_feed(v, now, arming_armed());
+    batt_state_t after = battery_state();
+    if (after != before)
+        console_printf("battery: %s (%.2f V)\r\n", battery_state_str(after), battery_volts());
 }
 
 // Arming, then the motor outputs, unless the motor test or ESC calibration owns them.
@@ -608,6 +652,12 @@ static void flight_outputs_update(uint32_t now, bool stalled)
         float level = cosf((r - tr) * 0.017453293f) * cosf((p - tp) * 0.017453293f);
         tilt = acosf(fminf(fmaxf(level, -1.0f), 1.0f)) * 57.29578f;
     }
+    if (rig_active() && arming_armed()
+        && fabsf(ctrl_out.rate[rig_axis_index()]) * 57.29578f > RIG_RATE_MAX_DPS)
+        arming_disarm("rotating too fast");
+    if (rig_active()) arming_set_tilt_limit(RIG_TILT_MAX_DEG, RIG_TILT_MS);
+    else              arming_set_tilt_limit(ARM_TILT_MAX_DEG, ARM_TILT_MS);
+
     ibus_state_t rc;
     ibus_get(&rc);
     arming_update(&rc, now, arm_blocker(), tilt);
@@ -629,6 +679,7 @@ int main(void)
     console_init();
     motors_init();
     ibus_init();
+    vbat_init();
     __enable_irq();
     if (watchdog_take_bootloader_request()) reboot_to_bootloader();
     if (!fault_safe_mode()) imus_init();
@@ -688,6 +739,8 @@ int main(void)
             }
         }
 
+        if (now % 20 == 0) battery_update(now);
+        rig_dump_tick();
         flight_outputs_update(now, stalled);
 
         if ((mode == MODE_BODY || mode == MODE_RAW) && now - last_print >= 100) {
@@ -701,6 +754,10 @@ int main(void)
         if (mode == MODE_ATT && now - last_print >= 100) {
             last_print = now;
             print_attitude();
+        }
+        if (mode == MODE_VBAT && now - last_print >= 200) {
+            last_print = now;
+            console_printf("battery %6.2f V  (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
         }
         if (mode == MODE_MIX && now - last_print >= 100) {
             last_print = now;
@@ -720,7 +777,10 @@ int main(void)
         // LEDs: red = all IMUs OK; blue = heartbeat: 1 Hz normal, 4 Hz while
         // calibrating, 10 Hz when armed or if an IMU failed.
         bool all_ok = imus[0].ok && imus[1].ok;
-        gpio_write(LED_GREEN_PORT, LED_GREEN_PIN, all_ok);
+        // Red LED: on = IMUs OK; blinking = battery low (slow) or critical (fast).
+        batt_state_t batt = battery_state();
+        gpio_write(LED_GREEN_PORT, LED_GREEN_PIN,
+                   batt < BATT_LOW ? all_ok : (now / (batt == BATT_LOW ? 250u : 60u)) & 1u);
         uint32_t period = (!all_ok || arming_armed()) ? 50u : cal_busy() ? 125u : 500u;
         if (now - last_led >= period) {
             last_led = now;

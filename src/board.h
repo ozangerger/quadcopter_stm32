@@ -12,6 +12,10 @@
 #define LED_GREEN_PORT  GPIOE
 #define LED_GREEN_PIN   4
 
+// Battery sense on PC0: battery volts = pin volts x this. Nominal 11; adjust
+// against a multimeter. 2026-12-12: 11.0 read 12.00 V for 11.9 V measured.
+#define VBAT_DIVIDER    10.91f
+
 // SPI1: ICM42688-P (primary IMU)
 #define IMU1_SPI        SPI1
 #define IMU1_CS_PORT    GPIOC

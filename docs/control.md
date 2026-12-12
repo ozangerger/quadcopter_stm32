@@ -195,8 +195,16 @@ later addition.
   stick-low override, tilt disarm (0.5 s past 70°) and `DFU!` flashing with the
   watchdog running.
 - Same day, battery in, props off: all four motors run from the controller.
-- Not yet: battery voltage check, rate integrator (off until airborne can be
-  detected).
+- Battery (`src/battery.c`, sense on PC0): no arming below 10.5 V. Below 10.5 V
+  for 2 s the red LED blinks slowly, below 9.9 V quickly; the warning stays
+  until disarmed. It never disarms or cuts throttle. With no battery reading,
+  arming is allowed only with a USB console (bench). `ESCCAL!` is refused while
+  a battery is detected. Console key `v` shows the voltage. Calibrated and
+  checked 2026-12-12: matches a multimeter at 11.9 V, reads 0 V unplugged.
+- Rig mode (`RIG!`, [rig_test.md](rig_test.md)): one axis driven, integrator
+  on, gains adjustable, run log, tighter tilt and rate cut-offs.
+- Not yet: rate integrator in flight (off until airborne can be detected), a
+  buzzer.
 
 Console key `m` shows each motor's difference from the average, armed or not.
 With the first gains the corrections are small (about 10 µs for a 20° tilt),

@@ -9,14 +9,16 @@
 #define MAX_ANGLE      (30.0f * DEG2RAD)
 #define MAX_RP_RATE    (150.0f * DEG2RAD)
 #define MAX_YAW_RATE   (90.0f * DEG2RAD)
-#define ANGLE_P        3.0f
 #define I_LIMIT        0.1f
 #define YAW_LIMIT      0.2f
 #define DEADBAND_US    8
 
-static const float KP[3] = { 0.01f,   0.01f,   0.1f  };
-static const float KI[3] = { 0.005f,  0.005f,  0.05f };
-static const float KD[3] = { 0.0005f, 0.0005f, 0.0f  };
+static const ctrl_gains_t FIRST_GAINS = {
+    .kp = { 0.01f,   0.01f,   0.1f  },
+    .ki = { 0.005f,  0.005f,  0.05f },
+    .kd = { 0.0005f, 0.0005f, 0.0f  },
+    .angle_p = 3.0f,
+};
 
 // Columns: roll, pitch, yaw (docs/control.md "Mixer").
 static const float MIX[4][3] = {
@@ -71,6 +73,8 @@ void controller_init(controller_t *c, float sample_hz)
         c->prev_rate[i] = c->d_lpf[i] = c->integ[i] = 0;
     }
     c->started = false;
+    c->gains = FIRST_GAINS;
+    c->axes = CTRL_ALL;
 }
 
 // Throttle gives way to attitude: scale the corrections if they cannot fit
@@ -99,8 +103,10 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
 {
     // Angle loop for roll and pitch; the yaw stick sets a rate directly.
     float sp[3];
-    sp[0] = clampf(ANGLE_P * (s->roll  * MAX_ANGLE - roll_deg  * DEG2RAD), -MAX_RP_RATE, MAX_RP_RATE);
-    sp[1] = clampf(ANGLE_P * (s->pitch * MAX_ANGLE - pitch_deg * DEG2RAD), -MAX_RP_RATE, MAX_RP_RATE);
+    out->angle_sp[0] = s->roll * MAX_ANGLE;
+    out->angle_sp[1] = s->pitch * MAX_ANGLE;
+    sp[0] = clampf(c->gains.angle_p * (out->angle_sp[0] - roll_deg  * DEG2RAD), -MAX_RP_RATE, MAX_RP_RATE);
+    sp[1] = clampf(c->gains.angle_p * (out->angle_sp[1] - pitch_deg * DEG2RAD), -MAX_RP_RATE, MAX_RP_RATE);
     sp[2] = s->yaw * MAX_YAW_RATE;
 
     float alpha = dt / (dt + 1.0f / (2 * PI_F * DTERM_LPF_HZ));
@@ -111,8 +117,15 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
         c->d_lpf[i] += alpha * (accel - c->d_lpf[i]);
 
         float err = sp[i] - rate;
-        c->integ[i] = integrate ? clampf(c->integ[i] + KI[i] * err * dt, -I_LIMIT, I_LIMIT) : 0;
-        out->torque[i] = KP[i] * err + c->integ[i] - KD[i] * c->d_lpf[i];   // D on measurement
+        bool on = c->axes & (1u << i);
+        c->integ[i] = integrate && on
+                    ? clampf(c->integ[i] + c->gains.ki[i] * err * dt, -I_LIMIT, I_LIMIT) : 0;
+        out->torque[i] = on ? c->gains.kp[i] * err + c->integ[i]
+                              - c->gains.kd[i] * c->d_lpf[i]               // D on measurement
+                            : 0;
+        out->rate_sp[i] = sp[i];
+        out->rate[i] = rate;
+        out->integ[i] = c->integ[i];
     }
     c->started = true;
     out->torque[2] = clampf(out->torque[2], -YAW_LIMIT, YAW_LIMIT);

@@ -182,7 +182,7 @@ Code: `src/estimation/gyro_cal.c` (window statistics), `src/cal_manager.c`
 
 | Item                         | Status                                         |
 |------------------------------|------------------------------------------------|
-| ESC calibration (`ESCCAL!`)  | done on all four, 2026-12-12; no VBAT check yet |
+| ESC calibration (`ESCCAL!`)  | done on all four, 2026-12-12; now refused while a battery is detected |
 | Boot gyro calibration        | done: both IMUs, retries until still           |
 | SwC middle: gyro             | done, tested                                   |
 | SwC down: gyro + level trim  | done, tested; trim is applied to roll/pitch    |

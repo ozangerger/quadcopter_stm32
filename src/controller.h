@@ -6,6 +6,11 @@
 
 #define CTRL_IDLE  0.10f        // lowest command of a running motor (1100 us)
 
+#define CTRL_ROLL   1u
+#define CTRL_PITCH  2u
+#define CTRL_YAW    4u
+#define CTRL_ALL    7u
+
 typedef struct {
     float roll, pitch, yaw;     // -1..1: right side down +, nose up +, nose right +
     float throttle;             // 0..1
@@ -14,6 +19,13 @@ typedef struct {
 typedef struct { float b0, b1, b2, a1, a2, z1, z2; } biquad_t;
 
 typedef struct {
+    float kp[3], ki[3], kd[3];  // rate loop: roll, pitch, yaw
+    float angle_p;              // angle loop, roll and pitch
+} ctrl_gains_t;
+
+typedef struct {
+    ctrl_gains_t gains;         // controller_init sets the first values
+    unsigned axes;              // CTRL_* bits that may produce a command
     biquad_t gyro_lpf[3];
     float    prev_rate[3];      // rad/s, filtered
     float    d_lpf[3];          // rad/s^2
@@ -24,6 +36,10 @@ typedef struct {
 typedef struct {
     float torque[3];            // roll, pitch, yaw commands into the mixer
     float motor[4];             // M1..M4, CTRL_IDLE..1
+    float rate_sp[3];           // rad/s
+    float rate[3];              // rad/s, filtered gyro
+    float integ[3];
+    float angle_sp[2];          // rad
 } ctrl_out_t;
 
 // Receiver channels (us, CH1 first) to stick values.
