@@ -10,6 +10,7 @@
 #define RIG_TILT_MAX_DEG   45.0f    // disarm past this ...
 #define RIG_TILT_MS        100u     // ... for this long
 #define RIG_I_MIN_THR_US   1200u    // integrator runs from this average output
+#define FLIGHT_I_MIN_THR_US 1390u   // same, in normal mode (hover is about 1385-1425)
 #define RIG_LOG_MS         5u       // log period while armed (200 Hz)
 #define RIG_LOG_LEN        3000u    // 15 s
 

@@ -52,6 +52,12 @@ are lost when the board loses power, so set them up again:
   attitude held within about +-7 deg while light, no runaway. Two problems: a
   40 Hz pitch vibration amplified by the D term, and a steady yaw drift of about
   -24 deg/s (P-only). Next defaults: roll/pitch D 0, yaw P 0.2.
+- Fifth flight log (D 0, yaw P 0.2): pitch chatter gone, yaw drift halved, but a
+  steady lean of about +7 roll / +7 pitch (thrust tilts front-left) that P-only
+  cannot remove. Motor order and spin directions re-checked after the wiring fix:
+  S1-S4 = M1-M4 = CCW, CW, CCW, CW. Integrator now runs in normal mode, only
+  above 1390 us average (so it cannot wind up on the ground): roll/pitch I 0.02
+  limited to 15 us, yaw I 0.05 limited to 60 us. Not flown yet.
 
 ## Open
 

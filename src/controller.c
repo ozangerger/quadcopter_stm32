@@ -9,13 +9,14 @@
 #define MAX_ANGLE      (30.0f * DEG2RAD)
 #define MAX_RP_RATE    (150.0f * DEG2RAD)
 #define MAX_YAW_RATE   (90.0f * DEG2RAD)
-#define I_LIMIT        0.1f
+// Integrator limit per axis (roll, pitch, yaw), on the 1.0 = 1000 us scale: 15, 15, 60 us.
+static const float I_LIMIT[3] = { 0.015f, 0.015f, 0.06f };
 #define YAW_LIMIT      0.2f
 #define DEADBAND_US    8
 
 static const ctrl_gains_t FIRST_GAINS = {
     .kp = { 0.02f,   0.02f,   0.2f  },   // roll/pitch near the design value, retune after the S1-S4 wiring fix
-    .ki = { 0.005f,  0.005f,  0.05f },
+    .ki = { 0.02f,   0.02f,   0.05f },
     .kd = { 0.0f,    0.0f,    0.0f  },   // roll/pitch D off: it amplified a 40 Hz pitch vibration
     .angle_p = 3.0f,
 };
@@ -119,7 +120,7 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
         float err = sp[i] - rate;
         bool on = c->axes & (1u << i);
         c->integ[i] = integrate && on
-                    ? clampf(c->integ[i] + c->gains.ki[i] * err * dt, -I_LIMIT, I_LIMIT) : 0;
+                    ? clampf(c->integ[i] + c->gains.ki[i] * err * dt, -I_LIMIT[i], I_LIMIT[i]) : 0;
         out->torque[i] = on ? c->gains.kp[i] * err + c->integ[i]
                               - c->gains.kd[i] * c->d_lpf[i]               // D on measurement
                             : 0;

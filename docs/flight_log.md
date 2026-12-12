@@ -23,7 +23,8 @@ Columns: `ms` since the start of the kept part; `roll`, `pitch` (deg, level trim
 applied); `sp_roll`, `sp_pitch` (angle wanted, deg); `gyro_r`, `gyro_p` (raw,
 deg/s); `rate_r`, `rate_p` (filtered, deg/s); `tq_r_us`, `tq_p_us` (controller
 output for roll and pitch, us per motor); `gyro_z`, `sp_z`, `rate_z` (yaw rate
-raw, wanted and filtered, deg/s); `tq_y_us` (yaw output, us per motor); `thr_us` (average throttle request);
+raw, wanted and filtered, deg/s); `tq_y_us` (yaw output, us per motor); `int_r_us`, `int_p_us`, `int_y_us` (the
+integrator part of the roll, pitch and yaw output, us per motor); `thr_us` (average throttle request);
 `m1`..`m4` (pulses sent, us); `vbat` (V, shows the sag under load).
 
 `l` refuses while armed. It does nothing in rig mode, where it prints the rig

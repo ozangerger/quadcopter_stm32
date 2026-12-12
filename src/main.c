@@ -285,8 +285,11 @@ static void controller_step(const float gyro_dps[3])
     // The integrator only runs on the rig: otherwise there is no telling whether
     // the quad is free to move, and it would wind up.
     float thr_us = ARM_RUN_MIN_US + sticks.throttle * (MOTOR_MAX_US - ARM_RUN_MIN_US);
-    bool integrate = rig_active() && rig_integrator_allowed() && arming_armed()
-                     && thr_us >= RIG_I_MIN_THR_US;
+    // Normal mode: only above the throttle where the quad gets light (about 1385 us),
+    // so it cannot wind up while sitting on the ground (zeroed again below it).
+    bool integrate = arming_armed()
+                     && (rig_active() ? rig_integrator_allowed() && thr_us >= RIG_I_MIN_THR_US
+                                      : thr_us >= FLIGHT_I_MIN_THR_US);
     controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, integrate, 0.001f, &ctrl_out);
     ctrl_ms = millis();
 
