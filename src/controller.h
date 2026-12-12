@@ -4,7 +4,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define CTRL_IDLE  0.10f        // lowest command of a running motor (1100 us)
+// Lowest command of a running motor (1150 us): below this not every motor
+// started with its propeller on.
+#define CTRL_IDLE  0.15f
 
 #define CTRL_ROLL   1u
 #define CTRL_PITCH  2u

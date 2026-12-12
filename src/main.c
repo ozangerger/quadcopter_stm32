@@ -283,8 +283,9 @@ static void controller_step(const float gyro_dps[3])
     sticks.throttle = arming_throttle();           // 0 while disarmed, bench limited
     // The integrator only runs on the rig: otherwise there is no telling whether
     // the quad is free to move, and it would wind up.
-    float thr_us = MOTOR_MIN_US + 100 + sticks.throttle * (MOTOR_MAX_US - ARM_RUN_MIN_US);
-    bool integrate = rig_active() && arming_armed() && thr_us >= RIG_I_MIN_THR_US;
+    float thr_us = ARM_RUN_MIN_US + sticks.throttle * (MOTOR_MAX_US - ARM_RUN_MIN_US);
+    bool integrate = rig_active() && rig_integrator_allowed() && arming_armed()
+                     && thr_us >= RIG_I_MIN_THR_US;
     controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, integrate, 0.001f, &ctrl_out);
     ctrl_ms = millis();
 
@@ -652,8 +653,9 @@ static void flight_outputs_update(uint32_t now, bool stalled)
         float level = cosf((r - tr) * 0.017453293f) * cosf((p - tp) * 0.017453293f);
         tilt = acosf(fminf(fmaxf(level, -1.0f), 1.0f)) * 57.29578f;
     }
-    if (rig_active() && arming_armed()
-        && fabsf(ctrl_out.rate[rig_axis_index()]) * 57.29578f > RIG_RATE_MAX_DPS)
+    // Every mode: a fast roll or pitch can pass the tilt limit before it trips.
+    if (arming_armed() && (fabsf(ctrl_out.rate[0]) * 57.29578f > ARM_RATE_MAX_DPS
+                           || fabsf(ctrl_out.rate[1]) * 57.29578f > ARM_RATE_MAX_DPS))
         arming_disarm("rotating too fast");
     if (rig_active()) arming_set_tilt_limit(RIG_TILT_MAX_DEG, RIG_TILT_MS);
     else              arming_set_tilt_limit(ARM_TILT_MAX_DEG, ARM_TILT_MS);

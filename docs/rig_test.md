@@ -20,6 +20,10 @@ Tunes roll (then pitch) with the quad held so it can only rock about one axis.
   29 cm), and the rod at least 40 cm above the table or floor.
 - Supports clamped or weighted down.
 - For pitch, turn the quad on the rod so the rod runs left-to-right.
+- The rod may instead run **along an arm**: choose the "arm" axis (`x` twice).
+  Only the two motors on the free arm then respond, and the integrator stays
+  off. The props reach 35 cm along the rod that way, so keep the supports at
+  least 45 cm from the centre.
 
 ## Safety
 
@@ -30,8 +34,8 @@ Tunes roll (then pitch) with the quad held so it can only rock about one axis.
 - USB cable at least 2 m long, led out along the rod, clear of the props.
 - Take the props off again before using `MOTORS!` or `ESCCAL!`.
 
-In rig mode the board also disarms if the quad tilts past 45° for 0.2 s or
-rotates faster than 250°/s. The output limits stay at 1400 µs average and
+The board disarms if the quad tilts past 45° for 0.1 s or rolls or pitches
+faster than 250°/s. The output limits stay at 1400 µs average and
 1500 µs per motor, which should not be enough to lift it (estimate).
 
 ## Checks before fitting props
@@ -56,7 +60,7 @@ pushes that corner down and the quad flips on the rod.
 |----------------|-----------------------------------------------|
 | `1` `2` `3` `4`| select rate P, rate I, rate D, angle P        |
 | `+` `-`        | change the selected gain by 1.5× (disarmed)   |
-| `x`            | switch between roll and pitch (disarmed)      |
+| `x`            | next axis: roll, pitch, arm (disarmed)        |
 | `s`            | show the gains                                |
 | `l`            | print the log of the last run (disarmed)      |
 | `q`            | leave rig mode                                |
@@ -91,3 +95,19 @@ average, about a third of the stick. Gyro, raw: std 4–5 °/s, peak 14 °/s;
 filtered: std 2–3 °/s, peak 8 °/s. Controller corrections up to 18 µs. No tilt
 or rate cut-off. Vibration looks low at this throttle; not yet checked above it,
 and the log samples the raw gyro at only 200 Hz.
+
+Same day: at 1100 µs one motor started later than the others, so the lowest
+running output was raised to 1150 µs.
+
+**2026-12-12, strapped down, props on, up to full stick (1399 µs average).** All
+four motors started together with the 1150 µs minimum. Vibration grows with
+throttle: raw gyro std 3 °/s at 1175 µs, 8 °/s at 1275 µs, 17 °/s at 1400 µs
+(peak 51 °/s); filtered std up to 6 °/s. Controller noise up to 32 µs, mostly
+the D term, so raising rate D will need care. No cut-off triggered. The measured
+roll went from 0.7° to 4° during the run and read 0.5° afterwards: not yet known
+whether the quad shifted in its ties or the estimate drifted with vibration.
+
+**2026-12-12, on a broomstick across two chairs, normal mode (not rig mode).**
+The quad rolled a full turn. The tilt cut-off then needed 0.5 s past 70° and
+had no rate limit; both are now tighter in every mode. Cause of the roll not yet
+known.

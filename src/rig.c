@@ -14,24 +14,41 @@ typedef struct {
 
 enum { P_RATE_P, P_RATE_I, P_RATE_D, P_ANGLE_P, P_COUNT };
 static const char *const NAME[P_COUNT] = { "rate P", "rate I", "rate D", "angle P" };
+enum { AXIS_ROLL, AXIS_PITCH, AXIS_ARM, AXIS_COUNT };
+static unsigned axis;
+static const char *const AXIS_NAME[AXIS_COUNT] = { "roll", "pitch", "arm (roll+pitch)" };
+static const unsigned AXIS_DRIVEN[AXIS_COUNT]  = { CTRL_ROLL, CTRL_PITCH, CTRL_ROLL | CTRL_PITCH };
+
+// With the rod along an arm, roll and pitch share the roll gains.
+static void mirror_gains(controller_t *c)
+{
+    if (axis != AXIS_ARM) return;
+    c->gains.kp[1] = c->gains.kp[0];
+    c->gains.ki[1] = c->gains.ki[0];
+    c->gains.kd[1] = c->gains.kd[0];
+}
+
 // Lowest non-zero step and highest allowed value.
 static const float FLOOR[P_COUNT] = { 0.005f, 0.002f, 0.0002f, 1.0f };
 static const float CEIL[P_COUNT]  = { 0.15f,  0.15f,  0.004f,  8.0f };
 
 static bool     active;
-static unsigned axis;               // 0 roll, 1 pitch
 static unsigned sel;
 
 static rig_sample_t log_buf[RIG_LOG_LEN];
 static unsigned log_next, log_count;
 static unsigned dump_pos, dump_left;
 
+unsigned rig_axis_index(void)       { return axis == AXIS_PITCH ? 1u : 0u; }
+bool     rig_integrator_allowed(void) { return axis != AXIS_ARM; }
+
 static float *param(controller_t *c, unsigned p)
 {
+    unsigned a = rig_axis_index();
     switch (p) {
-    case P_RATE_P: return &c->gains.kp[axis];
-    case P_RATE_I: return &c->gains.ki[axis];
-    case P_RATE_D: return &c->gains.kd[axis];
+    case P_RATE_P: return &c->gains.kp[a];
+    case P_RATE_I: return &c->gains.ki[a];
+    case P_RATE_D: return &c->gains.kd[a];
     default:       return &c->gains.angle_p;
     }
 }
@@ -39,19 +56,19 @@ static float *param(controller_t *c, unsigned p)
 static void show(controller_t *c)
 {
     console_printf("rig: %s axis | rate P %.4f I %.4f D %.5f | angle P %.2f | selected: %s\r\n",
-                   axis ? "pitch" : "roll", *param(c, P_RATE_P), *param(c, P_RATE_I),
+                   AXIS_NAME[axis], *param(c, P_RATE_P), *param(c, P_RATE_I),
                    *param(c, P_RATE_D), *param(c, P_ANGLE_P), NAME[sel]);
 }
 
 void rig_enter(controller_t *c)
 {
     active = true;
-    axis = 0;
+    axis = AXIS_ROLL;
     sel = P_RATE_P;
     c->axes = CTRL_ROLL;
     console_printf("\r\n*** RIG MODE: PROPS MAY BE ON. Quad fixed on the rod, stand clear, SwA up stops. ***\r\n"
                    "1 rate P  2 rate I  3 rate D  4 angle P   + / -  change (disarmed)\r\n"
-                   "x roll/pitch axis   s show   l print log   q leave\r\n");
+                   "x roll/pitch/arm axis   s show   l print log   q leave\r\n");
     show(c);
 }
 
@@ -63,7 +80,6 @@ void rig_leave(controller_t *c)
 }
 
 bool     rig_active(void)     { return active; }
-unsigned rig_axis_index(void) { return axis; }
 
 bool rig_key(int key, controller_t *c, bool armed)
 {
@@ -82,9 +98,11 @@ bool rig_key(int key, controller_t *c, bool armed)
                 *v = *v > 0 ? *v * STEP : FLOOR[sel];
                 if (*v > CEIL[sel]) *v = CEIL[sel];
             }
+            mirror_gains(c);
         } else if (key == 'x') {
-            axis ^= 1u;
-            c->axes = axis ? CTRL_PITCH : CTRL_ROLL;
+            axis = (axis + 1u) % AXIS_COUNT;
+            c->axes = AXIS_DRIVEN[axis];
+            mirror_gains(c);
         } else if (key == 'q') {
             rig_leave(c);
             return true;

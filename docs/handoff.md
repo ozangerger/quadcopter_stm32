@@ -1,0 +1,51 @@
+# Handoff: where things stand (2026-12-12)
+
+Read this first, then [control.md](control.md) and [rig_test.md](rig_test.md).
+
+## Working and checked on the bench
+
+- Both IMUs, attitude estimate, iBUS receiver, level-trim calibration from SwC.
+- S1–S4 drive M1–M4 in order; spin directions correct; ESCs calibrated.
+- Arming on SwA, stabiliser driving the motors inside bench limits
+  (1150–1500 µs), tilt and rate cut-offs, hardware watchdog.
+- Battery monitor, matches a multimeter at one point (11.9 V).
+- Props on, strapped down: all four start together, up to full stick.
+- Not flown. Not tuned.
+
+## Current test setup
+
+Broomstick across two chairs, **along the M2–M4 arm**, so M1 and M3 are the free
+motors. Both sides supported to limit rocking to about 20° each way.
+
+## Next step: first logged tuning run
+
+No tuning log has been read yet. Rig settings and the log live in RAM only and
+are lost when the board loses power, so set them up again:
+
+1. Battery unplugged, console open, type `RIG!`, then `x` `x` (arm axis), then
+   `1` `+` `+` (rate P 0.0225). Integrator stays off on this axis.
+2. Transmitter off, plug in the battery. USB can then be unplugged and plugged
+   back in while the battery stays connected.
+3. Run as in rig_test.md, plug USB back in, type `l` while disarmed.
+
+## Open
+
+- First gains are very soft (about 10 µs for a 20° tilt).
+- Measured roll crept from 0.7° to 4° during a strapped full-throttle run and
+  read 0.5° afterwards: quad moving in its ties, or vibration upsetting the
+  estimate. Not resolved.
+- A full roll happened on the broomstick with motors off (gravity).
+- Integrator only runs in rig roll/pitch mode. No buzzer fitted.
+- Host tests for arming, controller, rig and battery logic were run from a
+  temporary folder and are not in the repository.
+
+## Working from macOS (not tried)
+
+- The serial port is `/dev/cu.usbmodem*`, not `/dev/ttyACM0`.
+  Console: `python3 -m serial.tools.miniterm <port> 115200`.
+- `scripts/flash.sh` uses `lsusb`, which macOS does not have. Replace that check
+  with `dfu-util -l` and pass `PORT=<port>`. Or hold BOOT while plugging in USB
+  and run `dfu-util -a 0 -d 0483:df11 -s 0x08000000:leave -D build/fw.bin`.
+- Needs `dfu-util`, `cmake`, an `arm-none-eabi` GCC and `pyserial`. Run
+  `scripts/fetch_deps.sh`, then `cmake -S . -B build && cmake --build build`.
+- `build/` and `third_party/` are not in git.

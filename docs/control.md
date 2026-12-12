@@ -128,7 +128,7 @@ sticks ─> angle loop ─> rate setpoint ─> rate PID ─> mixer ─> S1–S4
 
 ### Throttle
 
-Direct from CH3, from armed idle (~1100 µs) to max. Altitude hold (baro) is a
+Direct from CH3, from armed idle (1150 µs) to max. Altitude hold (baro) is a
 later addition.
 
 ## Attitude estimation
@@ -179,9 +179,10 @@ later addition.
   or ESC calibration is running. After a refusal, a disarm or a link loss, SwA
   has to go up again first.
 - Armed: stick at the bottom (≤ 1050) = motors stopped, whatever the controller
-  asks. Above that the controller drives M1–M4 (= S1–S4): average 1100–1400 µs
-  from the stick, each motor limited to 1100–1500 µs (bench limits).
-- Tilt past 70° for 0.5 s disarms, as does 20 ms without gyro data.
+  asks. Above that the controller drives M1–M4 (= S1–S4): average 1150–1400 µs
+  from the stick, each motor limited to 1150–1500 µs (bench limits).
+- Tilt past 45° for 0.1 s disarms, as does rolling or pitching faster than
+  250°/s, or 20 ms without gyro data. These are bench limits.
 - A hardware watchdog (1 s) starts at the first arm and resets the board if the
   firmware freezes. `DFU!` then resets first, because only a reset stops it.
 - SwA up or link loss disarms at once. If the main loop stalls for 100 ms the
