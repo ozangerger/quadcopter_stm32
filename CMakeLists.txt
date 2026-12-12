@@ -21,6 +21,7 @@ add_executable(fw.elf
   src/arming.c
   src/controller.c
   src/rig.c
+  src/flightlog.c
   src/watchdog.c
   src/battery.c
   src/drivers/vbat.c

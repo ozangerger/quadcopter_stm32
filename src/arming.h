@@ -25,6 +25,8 @@ void arming_set_tilt_limit(float deg, uint32_t ms);
 // `tilt_deg` is the angle of the frame away from level.
 void arming_update(const ibus_state_t *rc, uint32_t now_ms, const char *blocker, float tilt_deg);
 void arming_disarm(const char *why);
+// Why the last armed run ended (for the flight log); a string literal.
+const char *arming_last_disarm(void);
 bool arming_armed(void);
 // Throttle for the mixer: 0 (disarmed or stick low) up to the bench limit,
 // on the mixer's scale where 1.0 is full power.

@@ -28,6 +28,14 @@ are lost when the board loses power, so set them up again:
    back in while the battery stays connected.
 3. Run as in rig_test.md, plug USB back in, type `l` while disarmed.
 
+## Tethered tests
+
+- Output limits raised to 1550 us average / 1650 us per motor (they could not
+  lift the quad at 1400/1500). First tethered lift done 2026-12-12, then a
+  cut-off; no record of it, the USB cable was unplugged.
+- Normal mode now keeps a flight log on the board: see
+  [flight_log.md](flight_log.md). Type `l` after the run with USB plugged in.
+
 ## Open
 
 - First gains are very soft (about 10 µs for a 20° tilt).

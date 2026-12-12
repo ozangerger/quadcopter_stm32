@@ -98,6 +98,14 @@ SECTIONS
     . = ALIGN(4);
   } >DTCMRAM
 
+  /* Flight log (src/flightlog.c): AXI SRAM, not zeroed. DTCM is nearly full. */
+  .ram_d1 (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.ram_d1) *(.ram_d1*)
+    . = ALIGN(4);
+  } >RAM_D1
+
   /* Fails the link if heap + stack no longer fit. */
   ._user_heap_stack (NOLOAD) :
   {

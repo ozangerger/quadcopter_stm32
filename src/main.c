@@ -34,6 +34,7 @@
 #include "drivers/vbat.h"
 #include "fault.h"
 #include "rig.h"
+#include "flightlog.h"
 #include "cal_manager.h"
 #include "watchdog.h"
 #include "estimation/attitude.h"
@@ -141,7 +142,7 @@ static void print_status(void)
     }
     cal_print_status();
     console_printf("  battery %.2f V (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
-    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  h help  (DFU! = bootloader)\r\n"
+    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  l flight log  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
 }
 
@@ -291,8 +292,13 @@ static void controller_step(const float gyro_dps[3])
 
     static uint32_t log_tick;
     static bool was_armed;
-    if (arming_armed() && !was_armed) rig_log_clear();
+    if (arming_armed() && !was_armed) { rig_log_clear(); flightlog_clear(); }
     was_armed = arming_armed();
+    static uint32_t fl_tick;
+    if (arming_armed() && ++fl_tick >= FLIGHTLOG_MS) {
+        fl_tick = 0;
+        flightlog_add(r - tr, p - tp, gyro_dps, &ctrl_out, thr_us, motor_cmd, battery_volts());
+    }
     if (rig_active() && arming_armed() && sticks.throttle > 0 && ++log_tick >= RIG_LOG_MS) {
         log_tick = 0;
         unsigned a = rig_axis_index();
@@ -529,6 +535,11 @@ static void handle_key(int c)
     }
     if (rig) { motor_test_off("rig mode"); mode = MODE_PAUSE; rig_enter(&ctrl); return; }
     if (rig_key(c, &ctrl, arming_armed())) return;
+    if (c == 'l') {                                 // flight log of the last armed run
+        if (arming_armed()) console_printf("disarm first (SwA up)\r\n");
+        else                flightlog_dump_start(arming_last_disarm());
+        return;
+    }
     if (test) { motor_test_on(); return; }
     if (cal)  { escal_start(); return; }
     if (arming_armed() && c && strchr("idfh?", c)) return;             // would disturb the loop
@@ -743,6 +754,7 @@ int main(void)
 
         if (now % 20 == 0) battery_update(now);
         rig_dump_tick();
+        flightlog_dump_tick();
         flight_outputs_update(now, stalled);
 
         if ((mode == MODE_BODY || mode == MODE_RAW) && now - last_print >= 100) {

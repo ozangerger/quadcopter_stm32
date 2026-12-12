@@ -27,6 +27,10 @@ static float stick_to_throttle(uint16_t stick)
     return f * (ARM_THR_MAX_US - ARM_RUN_MIN_US) / (float)(MOTOR_MAX_US - ARM_RUN_MIN_US);
 }
 
+static const char *last_why = "not armed since boot";   // callers pass string literals
+
+const char *arming_last_disarm(void) { return last_why; }
+
 void arming_disarm(const char *why)
 {
     throttle = 0;
@@ -34,6 +38,7 @@ void arming_disarm(const char *why)
     sw_was_up = false;
     if (!armed) return;
     armed = false;
+    last_why = why;
     console_printf("DISARMED (%s)\r\n", why);
 }
 
