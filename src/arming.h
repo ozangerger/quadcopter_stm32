@@ -13,8 +13,8 @@
 
 #define ARM_THR_LOW_MAX_US  1050u   // stick at or below this: motors stopped
 #define ARM_RUN_MIN_US      ((uint16_t)(1000.0f + CTRL_IDLE * 1000.0f + 0.5f))  // lowest running output
-#define ARM_THR_MAX_US      1400u   // average output at full stick (bench limit)
-#define ARM_MOTOR_MAX_US    1500u   // no single motor above this (bench limit)
+#define ARM_THR_MAX_US      1550u   // average output at full stick (tether limit)
+#define ARM_MOTOR_MAX_US    1650u   // no single motor above this (tether limit)
 #define ARM_TILT_MAX_DEG    45.0f   // tilted further than this ...
 #define ARM_TILT_MS         100u    // ... for this long: disarm
 #define ARM_RATE_MAX_DPS    250.0f  // rolling or pitching faster: disarm (bench limit)

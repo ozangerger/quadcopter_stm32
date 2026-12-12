@@ -6,8 +6,8 @@ Read this first, then [control.md](control.md) and [rig_test.md](rig_test.md).
 
 - Both IMUs, attitude estimate, iBUS receiver, level-trim calibration from SwC.
 - S1–S4 drive M1–M4 in order; spin directions correct; ESCs calibrated.
-- Arming on SwA, stabiliser driving the motors inside bench limits
-  (1150–1500 µs), tilt and rate cut-offs, hardware watchdog.
+- Arming on SwA, stabiliser driving the motors inside tether limits
+  (1150–1650 µs per motor, 1550 µs average), tilt and rate cut-offs, hardware watchdog.
 - Battery monitor, matches a multimeter at one point (11.9 V).
 - Props on, strapped down: all four start together, up to full stick.
 - Not flown. Not tuned.

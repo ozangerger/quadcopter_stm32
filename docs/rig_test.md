@@ -35,8 +35,9 @@ Tunes roll (then pitch) with the quad held so it can only rock about one axis.
 - Take the props off again before using `MOTORS!` or `ESCCAL!`.
 
 The board disarms if the quad tilts past 45° for 0.1 s or rolls or pitches
-faster than 250°/s. The output limits stay at 1400 µs average and
-1500 µs per motor, which should not be enough to lift it (estimate).
+faster than 250°/s. The output limits were 1400 µs average and
+1500 µs per motor, which was not enough to lift it. They are now 1550 and 1650,
+which probably is: only run the rig with the quad tied down.
 
 ## Checks before fitting props
 

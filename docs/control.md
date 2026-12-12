@@ -179,8 +179,9 @@ later addition.
   or ESC calibration is running. After a refusal, a disarm or a link loss, SwA
   has to go up again first.
 - Armed: stick at the bottom (≤ 1050) = motors stopped, whatever the controller
-  asks. Above that the controller drives M1–M4 (= S1–S4): average 1150–1400 µs
-  from the stick, each motor limited to 1150–1500 µs (bench limits).
+  asks. Above that the controller drives M1–M4 (= S1–S4): average 1150–1550 µs
+  from the stick, each motor limited to 1150–1650 µs (tether limits, raised
+  from 1400/1500 on 2026-12-12 so the quad can lift; it could not before).
 - Tilt past 45° for 0.1 s disarms, as does rolling or pitching faster than
   250°/s, or 20 ms without gyro data. These are bench limits.
 - A hardware watchdog (1 s) starts at the first arm and resets the board if the
