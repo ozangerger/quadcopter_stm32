@@ -25,6 +25,11 @@ add_executable(fw.elf
   src/fault.c
   src/drivers/spi.c
   src/drivers/icm426xx.c
+  src/drivers/ibus.c
+  src/drivers/motors.c
+  src/cal_manager.c
+  src/estimation/gyro_cal.c
+  src/estimation/attitude.c
   src/usb/usb_descriptors.c
 
   ${TP}/cmsis_device_h7/Source/Templates/gcc/startup_stm32h743xx.s

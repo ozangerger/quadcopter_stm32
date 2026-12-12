@@ -59,7 +59,9 @@ bool icm_init(icm_dev_t *d)
     delay_ms(2);
 
     if (!read_regs(d, REG_WHO_AM_I, &d->whoami, 1)) return false;
-    if (d->whoami != d->whoami_expected) return false;
+    // Same register map on both; Matek V3 boards have shipped with either chip.
+    if (d->whoami != ICM42688P_WHOAMI && d->whoami != ICM42605_WHOAMI) return false;
+    d->name = (d->whoami == ICM42688P_WHOAMI) ? "ICM42688P" : "ICM42605";
 
     write_reg(d, REG_GYRO_CONFIG0, 0x06);      // FS 2000 dps, ODR 1 kHz
     write_reg(d, REG_ACCEL_CONFIG0, 0x06);     // FS 16 g, ODR 1 kHz

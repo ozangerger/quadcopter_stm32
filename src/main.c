@@ -1,11 +1,19 @@
-// IMU bench test: reads both IMUs at 1 kHz and streams them over USB.
+// Bench firmware: reads both IMUs at 1 kHz, calibrates the gyros, runs the
+// attitude estimate, reads the receiver, and streams it all over USB.
 //
 // Console keys:
 //   b  body-axis stream, 10 Hz (default)    r  raw chip-axis stream, 10 Hz
 //   n  noise/bias stats every 1 s           p  pause output
+//   c  RC channels from iBUS, 10 Hz        a  attitude (roll/pitch/yaw), 10 Hz
 //   i  re-initialise IMUs                   h  help
 //   d  raw SPI register dump
 //   DFU!  (typed exactly) reboot into the DFU bootloader for flashing
+//   ESCCAL!  (typed exactly) ESC throttle-range calibration, PROPS OFF,
+//      battery unplugged at the start (docs/calibration.md section 1)
+//   MOTORS!  (typed exactly) motor test mode, PROPS OFF:
+//      1-4 spin S1-S4 alone for 3 s, +/- test throttle (0 = reset to 1100),
+//      w pin self-test, q outputs off,
+//      any other key stops the motors
 #include "board.h"
 #include "clock.h"
 #include "console.h"
@@ -13,15 +21,20 @@
 #include "time.h"
 #include "drivers/icm426xx.h"
 #include "drivers/spi.h"
+#include "drivers/ibus.h"
+#include "drivers/motors.h"
 #include "fault.h"
+#include "cal_manager.h"
+#include "estimation/attitude.h"
+#include "tusb.h"
 #include <math.h>
 #include <string.h>
 
 static icm_dev_t imus[2] = {
-    { .name = "ICM42688P", .spi = IMU1_SPI, .cs_port = IMU1_CS_PORT, .cs_pin = IMU1_CS_PIN,
-      .whoami_expected = ICM42688P_WHOAMI, .map = AXIS_MAP_YAW_180 },
-    { .name = "ICM42605",  .spi = IMU2_SPI, .cs_port = IMU2_CS_PORT, .cs_pin = IMU2_CS_PIN,
-      .whoami_expected = ICM42605_WHOAMI,  .map = AXIS_MAP_YAW_270 },
+    { .name = "IMU1", .spi = IMU1_SPI, .cs_port = IMU1_CS_PORT, .cs_pin = IMU1_CS_PIN,
+      .map = AXIS_MAP_MATEK_V3_IMU1 },
+    { .name = "IMU2", .spi = IMU2_SPI, .cs_port = IMU2_CS_PORT, .cs_pin = IMU2_CS_PIN,
+      .map = AXIS_MAP_MATEK_V3_IMU2 },
 };
 #define NUM_IMUS 2
 
@@ -37,7 +50,10 @@ typedef struct {
 static stats_t win[NUM_IMUS];     // short window for the 10 Hz stream
 static stats_t noise[NUM_IMUS];   // 1 s window for noise stats
 
-typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_PAUSE } out_mode_t;
+typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_PAUSE } out_mode_t;
+
+static attitude_t att;
+#define ATT_KP 1.0f   // Mahony accel gain: ~1 s tilt correction time constant
 static out_mode_t mode = MODE_BODY;
 
 static void reboot_to_bootloader(void);
@@ -103,11 +119,12 @@ static void print_status(void)
     }
     if (fault_safe_mode()) console_printf("SAFE MODE: IMUs not started (press i to try)\r\n");
     for (int i = 0; i < NUM_IMUS; i++) {
-        console_printf("  IMU%d %-9s WHO_AM_I 0x%02X (expect 0x%02X) -> %s\r\n",
-                       i + 1, imus[i].name, imus[i].whoami, imus[i].whoami_expected,
+        console_printf("  IMU%d %-9s on SPI%d  WHO_AM_I 0x%02X -> %s\r\n",
+                       i + 1, imus[i].name, i == 0 ? 1 : 4, imus[i].whoami,
                        imus[i].ok ? "OK" : "FAIL");
     }
-    console_printf("Keys: b body  r raw  n noise  p pause  i re-init  d dump  h help  (DFU! = bootloader)\r\n"
+    cal_print_status();
+    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
 }
 
@@ -195,19 +212,246 @@ static void debug_dump(void)
                    (unsigned long)GPIOA->MODER, (unsigned long)GPIOA->AFR[0]);
 }
 
+static void print_rc(void)
+{
+    static uint32_t last_frames;
+    ibus_state_t rc;
+    ibus_get(&rc);
+    uint32_t age = millis() - rc.last_frame_ms;
+    static bool first = true;
+    uint32_t rate = first ? 0 : (rc.frames - last_frames) * 10;   // printed at 10 Hz
+    first = false;
+    last_frames = rc.frames;
+
+    if (rc.frames == 0) {
+        console_printf("RC: no iBUS frames yet (uart err %lu, crc err %lu)\r\n",
+                       (unsigned long)rc.uart_errors, (unsigned long)rc.checksum_errors);
+        return;
+    }
+    console_printf("R %4u P %4u T %4u Y %4u | CH5 %4u CH6 %4u CH7 %4u CH8 %4u CH9 %4u CH10 %4u"
+                   " | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
+                   rc.ch[0], rc.ch[1], rc.ch[2], rc.ch[3], rc.ch[4], rc.ch[5],
+                   rc.ch[6], rc.ch[7], rc.ch[8], rc.ch[9],
+                   (unsigned long)rate, (unsigned long)age,
+                   (unsigned long)rc.checksum_errors, (unsigned long)rc.uart_errors,
+                   !ibus_link_ok(&rc, millis()) ? "  LINK LOST" : "");
+}
+
+static void print_attitude(void)
+{
+    if (!att.initialised) {
+        console_printf("attitude: waiting for gyro calibration (keep still)\r\n");
+        return;
+    }
+    float r, p, y, tr, tp;
+    attitude_euler_deg(&att, &r, &p, &y);
+    cal_level_trim(&tr, &tp);
+    console_printf("roll %+7.2f  pitch %+7.2f  yaw %+7.2f deg   accel %s%s\r\n",
+                   r - tr, p - tp, y, att.accel_used ? "used" : "IGNORED",
+                   cal_busy() ? "   [calibrating]" : "");
+}
+
+// ---- Motor test (props off) ----
+#define MT_DEFAULT_US 1100
+#define MT_MAX_US     1300
+#define MT_SPIN_MS    3000u
+static uint16_t mt_us = MT_DEFAULT_US;
+static int      mt_spin = -1;           // output being spun, -1 = none
+static uint32_t mt_until;
+
+static void motor_test_stop_spin(const char *why)
+{
+    if (mt_spin >= 0) console_printf("motor test: S%d stopped (%s)\r\n", mt_spin + 1, why);
+    mt_spin = -1;
+    motors_all_min();
+}
+
+static void motor_test_off(const char *why)
+{
+    if (!motors_enabled()) return;
+    mt_spin = -1;
+    motors_enable(false);
+    console_printf("motor test: outputs OFF (%s)\r\n", why);
+}
+
+static void motor_test_on(void)
+{
+    motors_enable(true);
+    mt_spin = -1;
+    console_printf("\r\n*** MOTOR TEST: PROPS MUST BE OFF ***\r\n"
+                   "Outputs on at %u us, %lu Hz frame (f toggles 400/50): ESCs arm (beeps) once the battery is in.\r\n"
+                   "1-4 spin S1-S4 for 3 s at %u us, +/- change by 10 us (max %u), 0 reset, w pin check,\r\n"
+                   "q outputs off, any other key stops.\r\n",
+                   MOTOR_MIN_US, (unsigned long)motors_frame_hz(), mt_us, MT_MAX_US);
+}
+
+// Returns true if the key was a motor-test command.
+static bool motor_test_key(int c)
+{
+    if (!motors_enabled()) return false;
+    if (c >= '1' && c <= '4') {
+        motors_all_min();
+        mt_spin = c - '1';
+        mt_until = millis() + MT_SPIN_MS;
+        motors_set_us(mt_spin, mt_us);
+        console_printf("motor test: S%d at %u us for 3 s\r\n", mt_spin + 1, mt_us);
+        return true;
+    }
+    if (c == '+' || c == '=' || c == '-') {
+        int v = mt_us + (c == '-' ? -10 : 10);
+        if (v < (int)MOTOR_MIN_US) v = MOTOR_MIN_US;
+        if (v > MT_MAX_US) v = MT_MAX_US;
+        mt_us = (uint16_t)v;
+        if (mt_spin >= 0) motors_set_us(mt_spin, mt_us);
+        console_printf("motor test: throttle %u us\r\n", mt_us);
+        return true;
+    }
+    if (c == 'q') { motor_test_off("q"); return true; }
+    if (c == '0') {
+        mt_us = MT_DEFAULT_US;
+        if (mt_spin >= 0) motors_set_us(mt_spin, mt_us);
+        console_printf("motor test: throttle %u us\r\n", mt_us);
+        return true;
+    }
+    if (c == 'w') {                         // pin self-test at the current outputs
+        for (unsigned i = 0; i < MOTOR_COUNT; i++) {
+            motor_pin_check_t r;
+            motors_pin_check(i, 100, &r);
+            console_printf("S%u: set %u us -> pin high %.1f%%, %.0f Hz, pulse %.0f us\r\n",
+                           i + 1, motors_get_us(i), r.duty * 100, r.freq_hz, r.pulse_us);
+        }
+        return true;
+    }
+    motor_test_stop_spin("key");            // any other key: stop, then normal handling
+    return false;
+}
+
+// ---- ESC calibration (docs/calibration.md section 1) ----
+// Battery voltage sensing is not implemented yet, so the battery steps are
+// confirmed by the user instead of detected.
+typedef enum { EC_IDLE, EC_CONFIRM, EC_HIGH, EC_LOW } escal_state_t;
+static escal_state_t ec_state = EC_IDLE;
+static uint32_t ec_since;
+static char ec_buf[4];
+static unsigned ec_len;
+
+static void escal_set_all(uint16_t us)
+{
+    for (unsigned i = 0; i < MOTOR_COUNT; i++) motors_set_us(i, us);
+}
+
+static void escal_start(void)
+{
+    mt_spin = -1;
+    motors_enable(false);
+    ec_state = EC_CONFIRM;
+    ec_since = millis();
+    ec_len = 0;
+    console_printf("\r\n*** ESC CALIBRATION ***\r\n"
+                   "Props OFF, frame held, battery UNPLUGGED.\r\n"
+                   "If an ESC has calibration disabled, it will spin at FULL throttle.\r\n"
+                   "Type YES and Enter to continue, anything else cancels.\r\n");
+}
+
+static void escal_finish(const char *why)
+{
+    if (ec_state == EC_IDLE) return;
+    if (motors_enabled()) escal_set_all(MOTOR_MIN_US);
+    ec_state = EC_IDLE;
+    console_printf("esccal: %s\r\n", why);
+}
+
+// Returns true if the key was consumed by the calibration.
+static bool escal_key(int c)
+{
+    switch (ec_state) {
+    case EC_IDLE:
+        return false;
+    case EC_CONFIRM:
+        if (c == '\r' || c == '\n') {
+            if (ec_len == 3 && ec_buf[0] == 'Y' && ec_buf[1] == 'E' && ec_buf[2] == 'S') {
+                motors_enable(true);
+                escal_set_all(MOTOR_MAX_US);
+                ec_state = EC_HIGH;
+                ec_since = millis();
+                console_printf("esccal: outputs at %u us (full).\r\n"
+                               "PLUG IN THE BATTERY NOW. The ESCs beep to show they learned the top.\r\n"
+                               "When the beeping has finished, press Enter. Any other key aborts.\r\n",
+                               MOTOR_MAX_US);
+            } else {
+                ec_state = EC_IDLE;
+                console_printf("esccal: cancelled\r\n");
+            }
+        } else if (ec_len < sizeof(ec_buf)) {
+            ec_buf[ec_len++] = (char)c;
+            console_printf("%c", c);
+        } else {
+            ec_len = sizeof(ec_buf) + 1;      // too long: will cancel
+        }
+        return true;
+    case EC_HIGH:
+        escal_set_all(MOTOR_MIN_US);          // Enter or abort: both go to minimum
+        if (c == '\r' || c == '\n') {
+            ec_state = EC_LOW;
+            ec_since = millis();
+            console_printf("esccal: outputs at %u us (zero). The ESCs beep again and save the range.\r\n"
+                           "Then UNPLUG THE BATTERY and press q.\r\n", MOTOR_MIN_US);
+        } else {
+            escal_finish("aborted, outputs at minimum. Unplug the battery, then press q.");
+            ec_state = EC_LOW;
+        }
+        return true;
+    case EC_LOW:
+        if (c == 'q') {
+            ec_state = EC_IDLE;
+            motor_test_off("calibration done");
+        }
+        return true;                          // output stays locked at minimum
+    }
+    return false;
+}
+
+static void escal_tick(uint32_t now)
+{
+    if (ec_state == EC_CONFIRM && now - ec_since > 30000) {
+        ec_state = EC_IDLE;
+        console_printf("\r\nesccal: cancelled (no answer in 30 s)\r\n");
+    }
+    if (ec_state == EC_HIGH && now - ec_since > 60000) {
+        escal_set_all(MOTOR_MIN_US);
+        ec_state = EC_LOW;
+        console_printf("esccal: no Enter within 60 s, outputs at minimum. Unplug the battery, then press q.\r\n");
+    }
+}
+
+// True once the whole sequence has been typed. Stray bytes (e.g. a modem probe
+// from the PC) cannot complete it.
+static bool seq_step(const char *seq, unsigned *pos, int c)
+{
+    *pos = (c == seq[*pos]) ? *pos + 1 : (c == seq[0]);
+    if (seq[*pos] == '\0') { *pos = 0; return true; }
+    return false;
+}
+
 static void handle_key(int c)
 {
-    // Bootloader entry needs the exact sequence "DFU!" so stray bytes (e.g. a
-    // modem probe from the PC) cannot trigger it.
-    static const char seq[] = "DFU!";
-    static unsigned seq_pos;
-    seq_pos = (c == seq[seq_pos]) ? seq_pos + 1 : (c == seq[0]);
-    if (seq[seq_pos] == '\0') reboot_to_bootloader();
+    static unsigned dfu_pos, mot_pos, cal_pos;
+    if (escal_key(c)) return;                 // calibration owns the keyboard while it runs
+    if (seq_step("DFU!", &dfu_pos, c)) { motor_test_off("bootloader"); reboot_to_bootloader(); }
+    if (seq_step("MOTORS!", &mot_pos, c)) { motor_test_on(); return; }
+    if (seq_step("ESCCAL!", &cal_pos, c)) { escal_start(); return; }
+    if (motor_test_key(c)) return;
 
     switch (c) {
     case 'b': mode = MODE_BODY;  break;
     case 'r': mode = MODE_RAW;   break;
     case 'n': mode = MODE_NOISE; for (int i = 0; i < NUM_IMUS; i++) memset(&noise[i], 0, sizeof(noise[i])); break;
+    case 'c': mode = MODE_RC;    break;
+    case 'f':
+        motors_set_frame_hz(motors_frame_hz() == 400 ? 50 : 400);
+        console_printf("motor outputs: %lu Hz frame\r\n", (unsigned long)motors_frame_hz());
+        break;
+    case 'a': mode = MODE_ATT;   break;
     case 'p': mode = MODE_PAUSE; console_printf("paused\r\n"); break;
     case 'i': imus_init(); print_status(); break;
     case 'd': debug_dump(); break;
@@ -216,35 +460,48 @@ static void handle_key(int c)
     }
 }
 
-// Reboot into the STM32 ROM USB bootloader (DFU) without the BOOT button.
-// A flag in .noinit RAM survives the reset; main() checks it before any setup.
-#define BOOTLOADER_MAGIC 0xB007B007u
-#define SYSTEM_MEMORY    0x1FF09800u   // H743 ROM bootloader
-static uint32_t bootloader_request __attribute__((section(".noinit")));
+// Jump into the STM32 ROM USB bootloader (DFU) without the BOOT button.
+// ST's documented method: from the running application, stop USB, peripherals,
+// PLLs and interrupts, then jump to the ROM with its own stack pointer.
+#define SYSTEM_MEMORY 0x1FF09800u   // H743 ROM bootloader
 
 static void reboot_to_bootloader(void)
 {
-    console_printf("rebooting to DFU bootloader\r\n");
+    console_printf("jumping to DFU bootloader\r\n");
     uint32_t t = millis();
     while (millis() - t < 50) console_task();     // flush the message
-    bootloader_request = BOOTLOADER_MAGIC;
-    __DSB();
-    NVIC_SystemReset();
-}
+    tud_disconnect();
+    delay_ms(100);                                 // let the host see the detach
 
-static void check_bootloader_request(void)
-{
-    if (bootloader_request != BOOTLOADER_MAGIC) return;
-    bootloader_request = 0;
-    // Chip is fresh out of reset here: jump straight into the ROM.
-    // SystemInit pointed VTOR at our flash; the ROM's USB interrupts must use
-    // the ROM's own vector table instead.
     __disable_irq();
-    const uint32_t *vt = (const uint32_t *)SYSTEM_MEMORY;
-    SCB->VTOR = SYSTEM_MEMORY;
-    __DSB();
-    __ISB();
+    SysTick->CTRL = 0;
+    SCB_DisableICache();
+
+    // Peripherals back to reset state, clocks off.
+    RCC->AHB1RSTR |= RCC_AHB1RSTR_USB2OTGFSRST;  RCC->AHB1RSTR &= ~RCC_AHB1RSTR_USB2OTGFSRST;
+    RCC->APB2RSTR |= RCC_APB2RSTR_SPI1RST | RCC_APB2RSTR_SPI4RST;
+    RCC->APB2RSTR &= ~(RCC_APB2RSTR_SPI1RST | RCC_APB2RSTR_SPI4RST);
+    RCC->AHB1ENR &= ~RCC_AHB1ENR_USB2OTGFSEN;
+    RCC->APB2ENR &= ~(RCC_APB2ENR_SPI1EN | RCC_APB2ENR_SPI4EN);
+
+    // System clock back to HSI, PLLs and HSE off, prescalers to reset values.
+    RCC->CR |= RCC_CR_HSION;
+    while (!(RCC->CR & RCC_CR_HSIRDY)) {}
+    RCC->CFGR = 0;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != 0) {}
+    RCC->D1CFGR = 0; RCC->D2CFGR = 0; RCC->D3CFGR = 0;
+    RCC->CR &= ~(RCC_CR_PLL1ON | RCC_CR_PLL2ON | RCC_CR_PLL3ON | RCC_CR_HSEON);
+    while (RCC->CR & (RCC_CR_PLL1RDY | RCC_CR_PLL2RDY | RCC_CR_PLL3RDY | RCC_CR_HSERDY)) {}
+
+    for (unsigned i = 0; i < 8; i++) {
+        NVIC->ICER[i] = 0xFFFFFFFF;
+        NVIC->ICPR[i] = 0xFFFFFFFF;
+    }
+    RCC->APB4ENR |= RCC_APB4ENR_SYSCFGEN;
+    (void)RCC->APB4ENR;
     __enable_irq();
+
+    const uint32_t *vt = (const uint32_t *)SYSTEM_MEMORY;
     __set_MSP(vt[0]);
     ((void (*)(void))vt[1])();
     while (1) {}
@@ -265,15 +522,19 @@ static void reset_leftovers(void)
 
 int main(void)
 {
-    check_bootloader_request();
     fault_boot_check();
     reset_leftovers();
     clock_init();
     time_init();
     board_init();
     console_init();
+    motors_init();
+    ibus_init();
     __enable_irq();
     if (!fault_safe_mode()) imus_init();
+    bool imu_ok[NUM_IMUS] = { imus[0].ok, imus[1].ok };
+    cal_boot_start(imu_ok);
+    attitude_init(&att, ATT_KP);
 
     bool was_connected = false;
     uint32_t last_ms = millis();
@@ -287,6 +548,10 @@ int main(void)
             delay_ms(50);              // let the terminal settle
             print_status();
         }
+        if (!conn && was_connected) {
+            if (ec_state != EC_IDLE) { escal_set_all(MOTOR_MIN_US); ec_state = EC_IDLE; }
+            motor_test_off("USB disconnected");
+        }
         was_connected = conn;
 
         int c = console_getc();
@@ -295,6 +560,8 @@ int main(void)
         uint32_t now = millis();
         if (now == last_ms) continue;
         last_ms = now;
+        if (mt_spin >= 0 && (int32_t)(now - mt_until) >= 0) motor_test_stop_spin("3 s done");
+        escal_tick(now);
         static bool healthy;
         if (!healthy && now > 5000) { healthy = true; fault_mark_healthy(); }
 
@@ -305,6 +572,12 @@ int main(void)
             if (icm_read(&imus[i], &s)) {
                 accumulate(&win[i], &s);
                 accumulate(&noise[i], &s);
+                cal_feed(i, &s);
+                if (i == 0 && cal_gyro_ready(0)) {       // IMU1 drives the estimate
+                    float g[3];
+                    cal_correct_gyro(0, s.gyro_dps, g);
+                    attitude_update(&att, g, s.accel_g, 0.001f);
+                }
             } else {
                 win[i].read_errors++;
                 noise[i].read_errors++;
@@ -315,15 +588,30 @@ int main(void)
             last_print = now;
             print_stream();
         }
+        if (mode == MODE_RC && now - last_print >= 100) {
+            last_print = now;
+            print_rc();
+        }
+        if (mode == MODE_ATT && now - last_print >= 100) {
+            last_print = now;
+            print_attitude();
+        }
+        if (now % 10 == 0) {                             // 100 Hz: radio switch triggers
+            ibus_state_t rc;
+            ibus_get(&rc);
+            cal_rc_update(&rc, now);
+        }
         if (mode == MODE_NOISE && now - last_noise >= 1000) {
             last_noise = now;
             print_noise();
         }
 
-        // LEDs: green = all IMUs OK; blue = heartbeat (fast blink if an IMU failed)
+        // LEDs: red = all IMUs OK; blue = heartbeat: 1 Hz normal, 4 Hz while
+        // calibrating, 10 Hz if an IMU failed.
         bool all_ok = imus[0].ok && imus[1].ok;
         gpio_write(LED_GREEN_PORT, LED_GREEN_PIN, all_ok);
-        if (now - last_led >= (all_ok ? 500u : 100u)) {
+        uint32_t period = !all_ok ? 50u : cal_busy() ? 125u : 500u;
+        if (now - last_led >= period) {
             last_led = now;
             gpio_toggle(LED_BLUE_PORT, LED_BLUE_PIN);
         }

@@ -12,17 +12,19 @@ typedef struct {
     int8_t  sign[3];
 } imu_axis_map_t;
 
-// ArduPilot hwdef ROTATION_YAW_180: (x, y, z) -> (-x, -y, z)
-#define AXIS_MAP_YAW_180  { {0, 1, 2}, {-1, -1, 1} }
-// ArduPilot hwdef ROTATION_YAW_270: (x, y, z) -> (y, -x, z)
-#define AXIS_MAP_YAW_270  { {1, 0, 2}, {1, -1, 1} }
+// Matek H743-SLIM V3, measured on the bench (flat: chip z reads +1 g;
+// nose up: IMU1 chip +x, IMU2 chip -y read +1 g). These differ from ArduPilot's
+// hwdef rotations by a 180 deg pitch.
+// IMU1 (SPI1): body = ( x, -y, -z)
+#define AXIS_MAP_MATEK_V3_IMU1  { {0, 1, 2}, { 1, -1, -1} }
+// IMU2 (SPI4): body = (-y, -x, -z)
+#define AXIS_MAP_MATEK_V3_IMU2  { {1, 0, 2}, {-1, -1, -1} }
 
 typedef struct {
-    const char    *name;
+    const char    *name;          // set from WHO_AM_I by icm_init
     SPI_TypeDef   *spi;
     GPIO_TypeDef  *cs_port;
     unsigned       cs_pin;
-    uint8_t        whoami_expected;
     imu_axis_map_t map;
 
     // filled by icm_init

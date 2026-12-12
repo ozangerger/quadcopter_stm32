@@ -161,13 +161,10 @@ SwA on CH5 is kept free for the arm switch (later).
 
 ### Feedback
 
-| LED pattern                 | Meaning                               |
-|-----------------------------|---------------------------------------|
-| blue, slow blink            | calibrating (keep still)              |
-| green, 3 short blinks       | success                               |
-| blue + green, fast blink 2 s | failed (moved, not level, or fault) |
-
-The buzzer (PA15) can repeat the same patterns.
+Implemented so far: the blue LED blinks at 4 Hz while a calibration runs
+(1 Hz normally, 10 Hz if an IMU failed). Results and failures are printed on
+the USB console as `[cal] ...` lines. Distinct success/failure LED patterns and
+the buzzer (PA15) are still to do.
 
 ### FS-i6X setup
 
@@ -175,3 +172,24 @@ The buzzer (PA15) can repeat the same patterns.
 2. *Functions setup → Aux. channels*: CH5 = SwA, CH6 = SwC.
 3. *Functions setup → Failsafe*: set CH3 (throttle) to low, so a lost link
    never shows as throttle-up.
+
+---
+
+## Implementation status (2026-12-12)
+
+Code: `src/estimation/gyro_cal.c` (window statistics), `src/cal_manager.c`
+(boot run, SwC trigger, bias and trim storage).
+
+| Item                         | Status                                         |
+|------------------------------|------------------------------------------------|
+| ESC calibration (`ESCCAL!`)  | done on all four, 2026-12-12; no VBAT check yet |
+| Boot gyro calibration        | done: both IMUs, retries until still           |
+| SwC middle: gyro             | done, tested                                   |
+| SwC down: gyro + level trim  | done, tested; trim is applied to roll/pitch    |
+| Level trim saved to flash    | **not yet**: RAM only, lost at power-off       |
+| Arming blocked until calibrated | not yet (no arming code)                    |
+
+Bench test: SwC middle and down both trigger after a 0.5 s hold; IMU biases
+repeat to within 0.003 °/s between runs; level trim measured roll +1.10°,
+pitch +0.42° on the desk, after which roll/pitch read 0.00. Yaw drift after a
+warm recalibration ≈ 0.001 °/s.

@@ -6,7 +6,7 @@
 #define HCLK_HZ     200000000u   // AXI/AHB
 #define PCLK_HZ     100000000u   // all APB buses
 
-// LEDs
+// LEDs (PE4 is red on this board; ArduPilot names it green)
 #define LED_BLUE_PORT   GPIOE
 #define LED_BLUE_PIN    3
 #define LED_GREEN_PORT  GPIOE

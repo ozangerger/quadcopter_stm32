@@ -9,7 +9,7 @@ ArduPilot's `MatekH743` hwdef (shared by H743-WING/SLIM/MINI), see
 | Part            | Item                                                        |
 |-----------------|-------------------------------------------------------------|
 | Flight ctrl     | Matek H743-SLIM **V3**, STM32H743VIH6 (480 MHz, 8 MHz HSE)  |
-| IMUs            | ICM42688-P on SPI1 (primary) + ICM42605 on SPI4 (backup)    |
+| IMUs            | 2× ICM42688-P: SPI1 (primary) + SPI4 (backup). Matek also ships V3 with an ICM42605 on SPI4; the driver accepts both. |
 | Baro            | DPS310 on I2C2 (addr 0x76)                                  |
 | Receiver        | FlySky FS-iA10B, iBUS → RX6 pad, powered from 4V5 + GND     |
 | ESCs            | 4× 30 A SimonK (standard PWM only, no DShot)                |
@@ -50,10 +50,34 @@ iBUS frame (sent every ~7 ms):
 | 30–31  | checksum, uint16 LE = 0xFFFF − sum of bytes 0–29           |
 
 The receiver's iBUS servo port goes to RX6. Its SENS port (telemetry) is unused.
-Failsafe: when the link is lost the FS-iA10B either stops sending frames or
-holds the last values, depending on the transmitter's failsafe setting. The
-firmware treats "no valid frame for 100 ms" as signal lost and will also check
-a failsafe throttle value set on the transmitter.
+
+Measured on the bench (2026-12-12): ~130 frames/s, no checksum errors.
+
+| Input                         | Channel | Reading                 |
+|-------------------------------|---------|-------------------------|
+| right stick right             | CH1     | 1500 → 2000 (roll +)    |
+| right stick up (away from you) | CH2    | 1500 → 2000: stick up = **nose down**, so pitch setpoint = −(CH2 − 1500) |
+| left stick up                 | CH3     | 1000 → 1999 (throttle)  |
+| left stick right              | CH4     | 1500 → ~1994 (yaw +)    |
+| SwA                           | CH5     | 1000 / 2000             |
+| SwC up / middle / down        | CH6     | 1000 / 1500 / 2000      |
+
+**Link loss.** With no failsafe set on the transmitter, the FS-iA10B keeps
+sending frames with the last stick values when the transmitter is switched off
+(throttle held at 1584 for the whole test). Frame timing alone cannot detect
+this. Fix:
+
+1. Transmitter: Functions setup → End points: CH3 low end to 120%. Throttle stick
+   fully down. Functions setup → Failsafe → CH3: On, save (≈ 880 µs). End point
+   back to 100%. Also set CH1/CH2/CH4 failsafe to centre and CH5 (SwA) to off.
+2. Firmware: link is lost when no valid frame arrives for 100 ms **or**
+   CH3 < 950 µs (normal minimum is ~1000).
+
+Retest with the failsafe set: transmitter off → throttle 900 µs within ~3 s,
+frames keep coming at 130/s, firmware reports LINK LOST; transmitter on →
+normal values again. In that test CH5 went to 2000 during failsafe although
+SwA rests at 1000, so the CH5 failsafe must be re-saved with SwA in its rest
+position. The firmware ignores all channels while the link is lost anyway.
 
 The 4V5 rail is also live on USB power, so the receiver works on the bench
 without a battery.
@@ -76,15 +100,15 @@ software.
 
 | Device   | Bus  | SCK  | MISO | MOSI | CS   | Mounting rotation (ArduPilot)   |
 |----------|------|------|------|------|------|---------------------------------|
-| ICM42688-P | SPI1 | PA5  | PA6  | PD7  | PC15 | YAW_180                       |
-| ICM42605   | SPI4 | PE12 | PE13 | PE14 | PC13 | YAW_270                       |
+| ICM42688-P | SPI1 | PA5  | PA6  | PD7  | PC15 | body = ( x, −y, −z) of chip   |
+| ICM42688-P (or ICM42605) | SPI4 | PE12 | PE13 | PE14 | PC13 | body = (−y, −x, −z) of chip |
 | DPS310   | I2C2 | SCL PB10, SDA PB11 | | | |                                    |
 
-SPI mode 3, up to 24 MHz on both chips (ArduPilot uses 2 MHz setup / 16 MHz
+SPI mode 3, up to 24 MHz on both chips (currently 6.25 MHz setup / 12.5 MHz
 reads). Both share the same register map family (WHO_AM_I: 42688-P = 0x47,
-42605 = 0x42), so one driver covers both. The rotations above are ArduPilot's
-board-to-body transforms; they will be confirmed by tilting the board on the
-bench. The hwdef defines no data-ready interrupt pins, so sensors are polled
+42605 = 0x42), so one driver covers both. The chip-to-body mappings above were
+measured on the bench (flat, nose up) and differ from ArduPilot's hwdef
+rotations (YAW_180 / YAW_270) by a 180° pitch. The hwdef defines no data-ready interrupt pins, so sensors are polled
 from a timer at a fixed rate.
 
 V1.0 (MPU6000 + ICM20602) and V1.5 (MPU6000 + ICM42605) use other chips; this
@@ -94,8 +118,8 @@ firmware targets V3 only.
 
 | Function          | Pin  | Notes                           |
 |-------------------|------|---------------------------------|
-| LED blue          | PE3  | active level to verify          |
-| LED green         | PE4  |                                 |
+| LED blue          | PE3  | status                          |
+| LED red           | PE4  | status (ArduPilot calls it green) |
 | Buzzer            | PA15 | TIM2_CH1                        |
 | VBAT sense        | PC0  | ADC1, divider ×11               |
 | Current sense     | PC1  | ADC1 (no sensor on this build)  |

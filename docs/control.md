@@ -8,8 +8,7 @@ and pins are in [hardware.md](hardware.md), calibration in
 
 - X configuration: forward points between two arms.
 - FC mounted with its arrow pointing forward, so board axes = body axes. Only
-  the IMU-to-board rotations apply (ICM42688-P: yaw 180°, ICM42605: yaw 270°,
-  from ArduPilot's hwdef, to confirm on the bench).
+  the IMU-to-board mappings apply (measured on the bench, see hardware.md).
 
 ### Axes and sign convention (FRD)
 
