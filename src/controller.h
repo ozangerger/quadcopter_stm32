@@ -39,7 +39,8 @@ typedef struct {
     float    integ[3];
     float    prev_asp[2];       // rad, previous angle setpoint (roll, pitch)
     float    asp_rate[2];       // rad/s, filtered rate of change of the angle setpoint
-    int      yaw_sat;           // +1/-1: yaw torque was limited by the motor cap, last step
+    int      yaw_sat;           // +1/-1: yaw torque was limited (cap or YAW_LIMIT), last step
+    int      motor_sat[4];      // +1/-1: motor held at the ceiling/idle by the mixer, last step
     bool     started;
 } controller_t;
 

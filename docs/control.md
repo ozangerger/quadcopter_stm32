@@ -58,10 +58,18 @@ grows with thrust. A constant `0.40 × (collective − 0.33)` is added to the ya
 (about 28 µs at 1400 µs, 68 µs at 1500 µs, 85 µs at 1540 µs), fitted to flights 15–18.
 The integrator only trims the rest. The log's `tq_y_us` includes the bias.
 
+Anti-windup (all three integrators, conditional integration): an integrator is held for a
+step when its next increment would push further into a saturated output, and it may still
+unwind. Saturated means a motor the mixer holds at the ceiling or at idle (the motor with the
+largest or smallest correction when the collective cannot be kept, or both ends when the
+corrections are scaled), or the yaw torque limited by the per-motor cap or by `YAW_LIMIT`.
+Each integrator also stays within its own limit, is off below 1390 µs and above 20° tilt, and
+is zeroed on the ground.
+
 Yaw limit near the cap: the yaw torque (bias included) is kept 20 µs under the per-motor
 cap after the roll and pitch corrections, so a clockwise turn cannot push M1 and M3 into
 the cap and cost collective (flight 21, 28.0–28.5 s: the motor average fell 20–45 µs). The
-bias itself is never limited, and the yaw integrator is held while the limit is active.
+bias itself is never limited.
 At hover (1500 µs) a clockwise turn is limited to about 60 µs above the bias; a
 counter-clockwise turn is not limited there. The limit only applies while the yaw stick is
 past 10%: with the stick centred the controller may go 40 µs beyond it to hold the heading

@@ -109,6 +109,7 @@ void controller_init(controller_t *c, float sample_hz)
     }
     c->started = false;
     c->yaw_sat = 0;
+    for (int m = 0; m < 4; m++) c->motor_sat[m] = 0;
     c->gains = FIRST_GAINS;
     c->axes = CTRL_ALL;
 }
@@ -116,7 +117,8 @@ void controller_init(controller_t *c, float sample_hz)
 // Throttle gives way to attitude: scale the corrections if they cannot fit
 // between idle and the per-motor ceiling, then shift the collective so that they do.
 // `coll_adj` is added to the collective first (yaw thrust compensation).
-static void mix(float throttle, float coll_adj, const float torque[3], float motor[4])
+// `sat[m]` reports +1/-1 for a motor that the mixer holds at the ceiling/idle (for the integrators).
+static void mix(float throttle, float coll_adj, const float torque[3], float motor[4], int sat[4])
 {
     float corr[4], lo = 0, hi = 0;
     for (int m = 0; m < 4; m++) {
@@ -125,14 +127,20 @@ static void mix(float throttle, float coll_adj, const float torque[3], float mot
         hi = fmaxf(hi, corr[m]);
     }
     float range = CTRL_MOTOR_MAX - CTRL_IDLE;
-    if (hi - lo > range) {
+    bool scaled = hi - lo > range;
+    if (scaled) {
         float k = range / (hi - lo);
         for (int m = 0; m < 4; m++) corr[m] *= k;
         lo *= k;
         hi *= k;
     }
-    float t = clampf(CTRL_IDLE + throttle * (1.0f - CTRL_IDLE) + coll_adj,
-                     CTRL_IDLE - lo, CTRL_MOTOR_MAX - hi);
+    float want = CTRL_IDLE + throttle * (1.0f - CTRL_IDLE) + coll_adj;
+    float t = clampf(want, CTRL_IDLE - lo, CTRL_MOTOR_MAX - hi);
+    // The collective could not be kept: the motor with the largest correction is at the ceiling,
+    // the one with the smallest at idle. Scaled corrections saturate both ends.
+    bool top = scaled || want > CTRL_MOTOR_MAX - hi, bot = scaled || want < CTRL_IDLE - lo;
+    for (int m = 0; m < 4; m++)
+        sat[m] = (top && corr[m] >= hi - 1e-4f) ? 1 : (bot && corr[m] <= lo + 1e-4f) ? -1 : 0;
     for (int m = 0; m < 4; m++) motor[m] = clampf(t + corr[m], CTRL_IDLE, CTRL_MOTOR_MAX);
 }
 
@@ -163,11 +171,19 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
 
         float err = sp[i] - rate;
         bool on = c->axes & (1u << i);
-        // Yaw integrator held while the yaw torque is limited by the cap and the error pushes further.
-        bool frozen = i == 2 && ((c->yaw_sat > 0 && err > 0) || (c->yaw_sat < 0 && err < 0));
+        // Anti-windup (conditional integration): hold the integrator while the output it feeds is
+        // saturated and its next step would push further in. Letting it back out stays allowed.
+        // Saturated means a motor held at the ceiling or idle by the mixer, or the yaw torque
+        // limited by the cap or YAW_LIMIT.
+        float inc = c->gains.ki[i] * err;
+        bool frozen = i == 2 && ((c->yaw_sat > 0 && inc > 0) || (c->yaw_sat < 0 && inc < 0));
+        for (int m = 0; m < 4; m++) {
+            float push = MIX[m][i] * inc;
+            if ((c->motor_sat[m] > 0 && push > 0) || (c->motor_sat[m] < 0 && push < 0)) frozen = true;
+        }
         c->integ[i] = integrate && on
                     ? (frozen ? c->integ[i]
-                              : clampf(c->integ[i] + c->gains.ki[i] * err * dt, -I_LIMIT[i], I_LIMIT[i])) : 0;
+                              : clampf(c->integ[i] + inc * dt, -I_LIMIT[i], I_LIMIT[i])) : 0;
         out->torque[i] = on ? c->gains.kp[i] * err + c->integ[i]
                               - c->gains.kd[i] * c->d_lpf[i]               // D on measurement
                             : 0;
@@ -176,9 +192,10 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
         out->integ[i] = c->integ[i];
     }
     c->started = true;
+    int clip = out->torque[2] > YAW_LIMIT ? 1 : out->torque[2] < -YAW_LIMIT ? -1 : 0;
     out->torque[2] = clampf(out->torque[2], -YAW_LIMIT, YAW_LIMIT);
     float coll_adj = 0;
-    c->yaw_sat = 0;
+    c->yaw_sat = clip;
     if (c->axes & (1u << 2)) {
         float ref = s->throttle_ref > 0 ? s->throttle_ref : s->throttle;
         float coll_ref = CTRL_IDLE + ref * (1.0f - CTRL_IDLE);
@@ -216,5 +233,5 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
         float c_tilt = fmaxf(cr * cp, 0.7f);
         coll_adj += clampf(TILT_COLL_K * (1.0f / c_tilt - 1.0f), 0, TILT_COLL_MAX);
     }
-    mix(s->throttle, coll_adj, out->torque, out->motor);
+    mix(s->throttle, coll_adj, out->torque, out->motor, c->motor_sat);
 }
