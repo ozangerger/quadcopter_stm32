@@ -1,0 +1,120 @@
+#include "controller.h"
+#include <math.h>
+
+#define DEG2RAD        0.017453293f
+#define PI_F           3.14159265f
+
+#define GYRO_LPF_HZ    80.0f
+#define DTERM_LPF_HZ   50.0f
+#define MAX_ANGLE      (30.0f * DEG2RAD)
+#define MAX_RP_RATE    (150.0f * DEG2RAD)
+#define MAX_YAW_RATE   (90.0f * DEG2RAD)
+#define ANGLE_P        3.0f
+#define I_LIMIT        0.1f
+#define YAW_LIMIT      0.2f
+#define DEADBAND_US    8
+
+static const float KP[3] = { 0.01f,   0.01f,   0.1f  };
+static const float KI[3] = { 0.005f,  0.005f,  0.05f };
+static const float KD[3] = { 0.0005f, 0.0005f, 0.0f  };
+
+// Columns: roll, pitch, yaw (docs/control.md "Mixer").
+static const float MIX[4][3] = {
+    { -1,  1,  1 },     // M1 front-right, CCW
+    { -1, -1, -1 },     // M2 rear-right,  CW
+    {  1, -1,  1 },     // M3 rear-left,   CCW
+    {  1,  1, -1 },     // M4 front-left,  CW
+};
+
+static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+static float stick(uint16_t us)
+{
+    int d = (int)us - 1500;
+    if (d > -DEADBAND_US && d < DEADBAND_US) return 0;
+    return clampf(d / 500.0f, -1, 1);
+}
+
+void ctrl_sticks_from_rc(const uint16_t *ch, ctrl_sticks_t *s)
+{
+    s->roll     = stick(ch[0]);
+    s->pitch    = -stick(ch[1]);        // stick up reads 2000 and means nose down
+    s->yaw      = stick(ch[3]);
+    s->throttle = clampf((ch[2] - 1000) / 1000.0f, 0, 1);
+}
+
+// Second-order Butterworth low-pass.
+static void biquad_lowpass(biquad_t *f, float cutoff_hz, float sample_hz)
+{
+    float k = tanf(PI_F * cutoff_hz / sample_hz), q = 0.70710678f;
+    float n = 1.0f / (1.0f + k / q + k * k);
+    f->b0 = k * k * n;
+    f->b1 = 2 * f->b0;
+    f->b2 = f->b0;
+    f->a1 = 2 * (k * k - 1) * n;
+    f->a2 = (1 - k / q + k * k) * n;
+    f->z1 = f->z2 = 0;
+}
+
+static float biquad_apply(biquad_t *f, float x)
+{
+    float y = f->b0 * x + f->z1;
+    f->z1 = f->b1 * x - f->a1 * y + f->z2;
+    f->z2 = f->b2 * x - f->a2 * y;
+    return y;
+}
+
+void controller_init(controller_t *c, float sample_hz)
+{
+    for (int i = 0; i < 3; i++) {
+        biquad_lowpass(&c->gyro_lpf[i], GYRO_LPF_HZ, sample_hz);
+        c->prev_rate[i] = c->d_lpf[i] = c->integ[i] = 0;
+    }
+    c->started = false;
+}
+
+// Throttle gives way to attitude: scale the corrections if they cannot fit
+// between idle and full, then shift the throttle so that they do.
+static void mix(float throttle, const float torque[3], float motor[4])
+{
+    float corr[4], lo = 0, hi = 0;
+    for (int m = 0; m < 4; m++) {
+        corr[m] = MIX[m][0] * torque[0] + MIX[m][1] * torque[1] + MIX[m][2] * torque[2];
+        lo = fminf(lo, corr[m]);
+        hi = fmaxf(hi, corr[m]);
+    }
+    float range = 1.0f - CTRL_IDLE;
+    if (hi - lo > range) {
+        float k = range / (hi - lo);
+        for (int m = 0; m < 4; m++) corr[m] *= k;
+        lo *= k;
+        hi *= k;
+    }
+    float t = clampf(CTRL_IDLE + throttle * range, CTRL_IDLE - lo, 1.0f - hi);
+    for (int m = 0; m < 4; m++) motor[m] = clampf(t + corr[m], CTRL_IDLE, 1.0f);
+}
+
+void controller_update(controller_t *c, float roll_deg, float pitch_deg, const float gyro_dps[3],
+                       const ctrl_sticks_t *s, bool integrate, float dt, ctrl_out_t *out)
+{
+    // Angle loop for roll and pitch; the yaw stick sets a rate directly.
+    float sp[3];
+    sp[0] = clampf(ANGLE_P * (s->roll  * MAX_ANGLE - roll_deg  * DEG2RAD), -MAX_RP_RATE, MAX_RP_RATE);
+    sp[1] = clampf(ANGLE_P * (s->pitch * MAX_ANGLE - pitch_deg * DEG2RAD), -MAX_RP_RATE, MAX_RP_RATE);
+    sp[2] = s->yaw * MAX_YAW_RATE;
+
+    float alpha = dt / (dt + 1.0f / (2 * PI_F * DTERM_LPF_HZ));
+    for (int i = 0; i < 3; i++) {
+        float rate = biquad_apply(&c->gyro_lpf[i], gyro_dps[i] * DEG2RAD);
+        float accel = c->started ? (rate - c->prev_rate[i]) / dt : 0;
+        c->prev_rate[i] = rate;
+        c->d_lpf[i] += alpha * (accel - c->d_lpf[i]);
+
+        float err = sp[i] - rate;
+        c->integ[i] = integrate ? clampf(c->integ[i] + KI[i] * err * dt, -I_LIMIT, I_LIMIT) : 0;
+        out->torque[i] = KP[i] * err + c->integ[i] - KD[i] * c->d_lpf[i];   // D on measurement
+    }
+    c->started = true;
+    out->torque[2] = clampf(out->torque[2], -YAW_LIMIT, YAW_LIMIT);
+    mix(s->throttle, out->torque, out->motor);
+}

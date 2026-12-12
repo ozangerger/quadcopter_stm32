@@ -8,6 +8,7 @@
 //   n  noise/bias stats every 1 s           p  pause output
 //   c  RC channels from iBUS, 10 Hz        a  attitude (roll/pitch/yaw), 10 Hz
 //   i  re-initialise IMUs                   h  help
+//   m  stabiliser preview: what each motor WOULD do (outputs not affected)
 //   d  raw SPI register dump
 //   DFU!  (typed exactly) reboot into the DFU bootloader for flashing
 //   ESCCAL!  (typed exactly) ESC throttle-range calibration, PROPS OFF,
@@ -20,6 +21,7 @@
 #include "board.h"
 #include "clock.h"
 #include "console.h"
+#include "controller.h"
 #include "gpio.h"
 #include "time.h"
 #include "drivers/icm426xx.h"
@@ -53,9 +55,11 @@ typedef struct {
 static stats_t win[NUM_IMUS];     // short window for the 10 Hz stream
 static stats_t noise[NUM_IMUS];   // 1 s window for noise stats
 
-typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_PAUSE } out_mode_t;
+typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_MIX, MODE_PAUSE } out_mode_t;
 
 static attitude_t att;
+static controller_t ctrl;          // preview only: its output goes to the console
+static ctrl_out_t   ctrl_out;
 #define ATT_KP 1.0f   // Mahony accel gain: ~1 s tilt correction time constant
 static out_mode_t mode = MODE_BODY;
 
@@ -127,7 +131,7 @@ static void print_status(void)
                        imus[i].ok ? "OK" : "FAIL");
     }
     cal_print_status();
-    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  h help  (DFU! = bootloader)\r\n"
+    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
 }
 
@@ -253,6 +257,36 @@ static void print_attitude(void)
     console_printf("roll %+7.2f  pitch %+7.2f  yaw %+7.2f deg   accel %s%s\r\n",
                    r - tr, p - tp, y, att.accel_used ? "used" : "IGNORED",
                    cal_busy() ? "   [calibrating]" : "");
+}
+
+// One controller step. Sticks are centred and throttle zero without a radio link.
+static void controller_step(const float gyro_dps[3])
+{
+    ibus_state_t rc;
+    ibus_get(&rc);
+    ctrl_sticks_t sticks = { 0 };
+    if (ibus_link_ok(&rc, millis())) ctrl_sticks_from_rc(rc.ch, &sticks);
+    float r, p, y, tr, tp;
+    attitude_euler_deg(&att, &r, &p, &y);
+    cal_level_trim(&tr, &tp);
+    controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, false, 0.001f, &ctrl_out);
+}
+
+// Each motor's difference from the average, in us, and which ones are above it.
+static void print_mix(void)
+{
+    if (!att.initialised) {
+        console_printf("mix: waiting for gyro calibration (keep still)\r\n");
+        return;
+    }
+    float r, p, y, tr, tp, avg = 0, d[4];
+    attitude_euler_deg(&att, &r, &p, &y);
+    cal_level_trim(&tr, &tp);
+    for (int m = 0; m < 4; m++) avg += ctrl_out.motor[m] / 4;
+    for (int m = 0; m < 4; m++) d[m] = (ctrl_out.motor[m] - avg) * 1000;
+    console_printf("roll %+6.1f pitch %+6.1f | avg %4.0f us | M1 %+6.1f M2 %+6.1f M3 %+6.1f M4 %+6.1f | up:%s%s%s%s\r\n",
+                   r - tr, p - tp, 1000 + avg * 1000, d[0], d[1], d[2], d[3],
+                   d[0] > 2 ? " M1" : "", d[1] > 2 ? " M2" : "", d[2] > 2 ? " M3" : "", d[3] > 2 ? " M4" : "");
 }
 
 // ---- Motor test (props off) ----
@@ -470,6 +504,7 @@ static void handle_key(int c)
         console_printf("motor outputs: %lu Hz frame\r\n", (unsigned long)motors_frame_hz());
         break;
     case 'a': mode = MODE_ATT;   break;
+    case 'm': mode = MODE_MIX;   break;
     case 'p': mode = MODE_PAUSE; console_printf("paused\r\n"); break;
     case 'i': imus_init(); print_status(); break;
     case 'd': debug_dump(); break;
@@ -578,6 +613,7 @@ int main(void)
     bool imu_ok[NUM_IMUS] = { imus[0].ok, imus[1].ok };
     cal_boot_start(imu_ok);
     attitude_init(&att, ATT_KP);
+    controller_init(&ctrl, 1000);
 
     bool was_connected = false;
     uint32_t last_ms = millis();
@@ -621,6 +657,7 @@ int main(void)
                     float g[3];
                     cal_correct_gyro(0, s.gyro_dps, g);
                     attitude_update(&att, g, s.accel_g, 0.001f);
+                    controller_step(g);
                 }
             } else {
                 win[i].read_errors++;
@@ -641,6 +678,10 @@ int main(void)
         if (mode == MODE_ATT && now - last_print >= 100) {
             last_print = now;
             print_attitude();
+        }
+        if (mode == MODE_MIX && now - last_print >= 100) {
+            last_print = now;
+            print_mix();
         }
         if (now % 10 == 0) {                             // 100 Hz: radio switch triggers
             ibus_state_t rc;

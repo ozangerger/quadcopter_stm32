@@ -189,6 +189,18 @@ later addition.
   to report a switched-off transmitter, so SwA is the way to stop.
 - Not yet: battery voltage check, tilt crash disarm, hardware watchdog.
 
+`src/controller.c`: angle loop, rate PID and mixer at 1 kHz, **preview only**.
+Console key `m` shows each motor's difference from the average; the motors are
+still driven by the open-loop throttle above. The integrator is off. With the
+first gains the corrections are small (about 10 µs for a 20° tilt), so expect
+to raise them on the rig.
+
+Preview check 2026-12-12, battery out: tilt right and nose down, roll, pitch and
+yaw sticks, and turning the frame by hand all raised the expected motors
+(bring-up step 2 passed). With the throttle at zero the mixer still lifts the
+average to make room for a correction (about 1260 µs at full yaw stick), so when
+the controller drives the motors, stick at the bottom must override it.
+
 ## Bring-up order
 
 1. Props off, USB motor test: spin each output alone, record position and
