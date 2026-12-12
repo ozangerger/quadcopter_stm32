@@ -1,6 +1,6 @@
 // Bench firmware: reads both IMUs at 1 kHz, calibrates the gyros, runs the
 // attitude estimate, reads the receiver, streams it all over USB, and drives the
-// motors open-loop from the transmitter when armed (arming.h). PROPS OFF.
+// motors from the stabiliser (controller.h) when armed (arming.h). PROPS OFF.
 // Motor outputs send 1000 us from boot so the ESCs can arm.
 //
 // Console keys:
@@ -8,7 +8,7 @@
 //   n  noise/bias stats every 1 s           p  pause output
 //   c  RC channels from iBUS, 10 Hz        a  attitude (roll/pitch/yaw), 10 Hz
 //   i  re-initialise IMUs                   h  help
-//   m  stabiliser preview: what each motor WOULD do (outputs not affected)
+//   m  stabiliser view: what the mixer asks of each motor, armed or not
 //   d  raw SPI register dump
 //   DFU!  (typed exactly) reboot into the DFU bootloader for flashing
 //   ESCCAL!  (typed exactly) ESC throttle-range calibration, PROPS OFF,
@@ -30,6 +30,7 @@
 #include "drivers/motors.h"
 #include "fault.h"
 #include "cal_manager.h"
+#include "watchdog.h"
 #include "estimation/attitude.h"
 #include "tusb.h"
 #include <math.h>
@@ -58,8 +59,11 @@ static stats_t noise[NUM_IMUS];   // 1 s window for noise stats
 typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_MIX, MODE_PAUSE } out_mode_t;
 
 static attitude_t att;
-static controller_t ctrl;          // preview only: its output goes to the console
+static controller_t ctrl;
 static ctrl_out_t   ctrl_out;
+static uint32_t     ctrl_ms;       // millis() of the last controller step
+static uint16_t     motor_cmd[4] = { MOTOR_MIN_US, MOTOR_MIN_US, MOTOR_MIN_US, MOTOR_MIN_US };
+#define CTRL_STALE_MS 20u
 #define ATT_KP 1.0f   // Mahony accel gain: ~1 s tilt correction time constant
 static out_mode_t mode = MODE_BODY;
 
@@ -235,7 +239,8 @@ static void print_rc(void)
                        (unsigned long)rc.uart_errors, (unsigned long)rc.checksum_errors);
         return;
     }
-    console_printf("%s %4u us | ", arming_armed() ? "ARMED" : "disarmed", arming_output_us());
+    console_printf("%s M %4u %4u %4u %4u | ", arming_armed() ? "ARMED" : "disarmed",
+                   motor_cmd[0], motor_cmd[1], motor_cmd[2], motor_cmd[3]);
     console_printf("R %4u P %4u T %4u Y %4u | CH5 %4u CH6 %4u CH7 %4u CH8 %4u CH9 %4u CH10 %4u"
                    " | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
                    rc.ch[0], rc.ch[1], rc.ch[2], rc.ch[3], rc.ch[4], rc.ch[5],
@@ -269,7 +274,9 @@ static void controller_step(const float gyro_dps[3])
     float r, p, y, tr, tp;
     attitude_euler_deg(&att, &r, &p, &y);
     cal_level_trim(&tr, &tp);
+    sticks.throttle = arming_throttle();           // 0 while disarmed, bench limited
     controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, false, 0.001f, &ctrl_out);
+    ctrl_ms = millis();
 }
 
 // Each motor's difference from the average, in us, and which ones are above it.
@@ -484,6 +491,7 @@ static void handle_key(int c)
     if (seq_step("DFU!", &dfu_pos, c)) {
         arming_disarm("bootloader");
         motors_enable(false);
+        if (watchdog_running()) watchdog_reset_to_bootloader();   // only a reset stops it
         reboot_to_bootloader();
     }
     bool test = seq_step("MOTORS!", &mot_pos, c);
@@ -590,12 +598,25 @@ static const char *arm_blocker(void)
 static void flight_outputs_update(uint32_t now, bool stalled)
 {
     if (stalled) arming_disarm("main loop stalled");
+    if (arming_armed() && (int32_t)(now - ctrl_ms) > (int32_t)CTRL_STALE_MS) arming_disarm("gyro data lost");
+
+    float tilt = 0;
+    if (att.initialised) {
+        float r, p, y, tr, tp;
+        attitude_euler_deg(&att, &r, &p, &y);
+        cal_level_trim(&tr, &tp);
+        float level = cosf((r - tr) * 0.017453293f) * cosf((p - tp) * 0.017453293f);
+        tilt = acosf(fminf(fmaxf(level, -1.0f), 1.0f)) * 57.29578f;
+    }
     ibus_state_t rc;
     ibus_get(&rc);
-    arming_update(&rc, now, arm_blocker());
+    arming_update(&rc, now, arm_blocker(), tilt);
+    if (arming_armed()) watchdog_start();          // needed once motors can spin
+
+    arming_motor_us(ctrl_out.motor, motor_cmd);    // mixer order M1..M4 = S1..S4
     if (mt_active || ec_state != EC_IDLE) return;
     motors_enable(true);
-    for (unsigned i = 0; i < MOTOR_COUNT; i++) motors_set_us(i, arming_output_us());
+    for (unsigned i = 0; i < MOTOR_COUNT; i++) motors_set_us(i, motor_cmd[i]);
 }
 
 int main(void)
@@ -609,6 +630,7 @@ int main(void)
     motors_init();
     ibus_init();
     __enable_irq();
+    if (watchdog_take_bootloader_request()) reboot_to_bootloader();
     if (!fault_safe_mode()) imus_init();
     bool imu_ok[NUM_IMUS] = { imus[0].ok, imus[1].ok };
     cal_boot_start(imu_ok);
@@ -620,6 +642,7 @@ int main(void)
     uint32_t last_print = last_ms, last_noise = last_ms, last_led = last_ms;
 
     while (1) {
+        watchdog_feed();
         console_task();
 
         bool conn = console_connected();

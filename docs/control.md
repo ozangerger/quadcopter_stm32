@@ -172,14 +172,18 @@ later addition.
 
 ### Implemented so far (bench stage, props off)
 
-`src/arming.c`: open-loop throttle, no stabilisation.
+`src/arming.c` (arming and limits) and `src/controller.c` (stabiliser).
 
 - SwA (CH5) up = disarmed. Moving it down arms, if the radio link is OK, the
   throttle is low, the gyro is calibrated, tilt is under 25° and no motor test
   or ESC calibration is running. After a refusal, a disarm or a link loss, SwA
   has to go up again first.
-- Armed: stick at the bottom (≤ 1050) = motors stopped; above that all four get
-  1100–1400 µs.
+- Armed: stick at the bottom (≤ 1050) = motors stopped, whatever the controller
+  asks. Above that the controller drives M1–M4 (= S1–S4): average 1100–1400 µs
+  from the stick, each motor limited to 1100–1500 µs (bench limits).
+- Tilt past 70° for 0.5 s disarms, as does 20 ms without gyro data.
+- A hardware watchdog (1 s) starts at the first arm and resets the board if the
+  firmware freezes. `DFU!` then resets first, because only a reset stops it.
 - SwA up or link loss disarms at once. If the main loop stalls for 100 ms the
   outputs drop to 1000 µs and the board disarms.
 - Disarmed, the outputs send 1000 µs from boot so the ESCs can arm.
@@ -187,19 +191,22 @@ later addition.
 - Bench tested 2026-12-12, props off, all four motors: arm, throttle, disarm,
   refusal with high throttle and link-loss disarm. The receiver takes about 3 s
   to report a switched-off transmitter, so SwA is the way to stop.
-- Not yet: battery voltage check, tilt crash disarm, hardware watchdog.
+- Controller-driven outputs checked 2026-12-12, battery out: motor commands,
+  stick-low override, tilt disarm (0.5 s past 70°) and `DFU!` flashing with the
+  watchdog running.
+- Same day, battery in, props off: all four motors run from the controller.
+- Not yet: battery voltage check, rate integrator (off until airborne can be
+  detected).
 
-`src/controller.c`: angle loop, rate PID and mixer at 1 kHz, **preview only**.
-Console key `m` shows each motor's difference from the average; the motors are
-still driven by the open-loop throttle above. The integrator is off. With the
-first gains the corrections are small (about 10 µs for a 20° tilt), so expect
-to raise them on the rig.
+Console key `m` shows each motor's difference from the average, armed or not.
+With the first gains the corrections are small (about 10 µs for a 20° tilt),
+so expect to raise them on the rig.
 
 Preview check 2026-12-12, battery out: tilt right and nose down, roll, pitch and
 yaw sticks, and turning the frame by hand all raised the expected motors
 (bring-up step 2 passed). With the throttle at zero the mixer still lifts the
-average to make room for a correction (about 1260 µs at full yaw stick), so when
-the controller drives the motors, stick at the bottom must override it.
+average to make room for a correction (about 1260 µs at full yaw stick), which is
+why stick at the bottom overrides the controller.
 
 ## Bring-up order
 

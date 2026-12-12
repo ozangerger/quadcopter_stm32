@@ -79,6 +79,7 @@ void ibus_get(ibus_state_t *out)
 bool ibus_link_ok(const ibus_state_t *s, uint32_t now_ms)
 {
     if (s->frames == 0) return false;
-    if (now_ms - s->last_frame_ms > IBUS_TIMEOUT_MS) return false;
+    // Signed: a frame can arrive after the caller read the clock.
+    if ((int32_t)(now_ms - s->last_frame_ms) > (int32_t)IBUS_TIMEOUT_MS) return false;
     return s->ch[2] >= IBUS_FAILSAFE_THR_US;
 }

@@ -20,6 +20,7 @@ add_executable(fw.elf
   src/main.c
   src/arming.c
   src/controller.c
+  src/watchdog.c
   src/clock.c
   src/time.c
   src/console.c

@@ -1,5 +1,7 @@
 // Arming and open-loop throttle from the transmitter (bench stage: PROPS OFF).
 //   SwA (CH5): up = disarmed, down = armed. CH3 = throttle.
+// Armed with the stick up, the stabiliser (controller.h) sets each motor, inside
+// bench limits. The stick at the bottom stops them whatever it asks.
 // Arming needs the switch moved from up to down with the link OK, the throttle
 // low and nothing blocking. Switch up or link loss disarms at once; arming
 // again needs the switch to go up first.
@@ -9,11 +11,20 @@
 #include "drivers/ibus.h"
 
 #define ARM_THR_LOW_MAX_US  1050u   // stick at or below this: motors stopped
-#define ARM_RUN_MIN_US      1100u   // output just above the bottom of the stick
-#define ARM_RUN_MAX_US      1400u   // output at full stick (bench limit)
+#define ARM_RUN_MIN_US      1100u   // lowest output of a running motor
+#define ARM_THR_MAX_US      1400u   // average output at full stick (bench limit)
+#define ARM_MOTOR_MAX_US    1500u   // no single motor above this (bench limit)
+#define ARM_TILT_MAX_DEG    70.0f   // tilted further than this ...
+#define ARM_TILT_MS         500u    // ... for this long: disarm
 
 // Call every millisecond. `blocker` is why the board may not arm now, or NULL.
-void arming_update(const ibus_state_t *rc, uint32_t now_ms, const char *blocker);
+// `tilt_deg` is the angle of the frame away from level.
+void arming_update(const ibus_state_t *rc, uint32_t now_ms, const char *blocker, float tilt_deg);
 void arming_disarm(const char *why);
 bool arming_armed(void);
-uint16_t arming_output_us(void);    // for all four motors; 1000 when disarmed
+// Throttle for the mixer: 0 (disarmed or stick low) up to the bench limit,
+// on the mixer's scale where 1.0 is full power.
+float arming_throttle(void);
+// Motor pulses from the mixer's M1..M4 (0..1). All 1000 us unless armed with
+// the stick up.
+void arming_motor_us(const float motor[4], uint16_t us[4]);
