@@ -5,7 +5,9 @@ normal mode; the rig has its own log (`l` in rig mode, see rig_test.md).
 
 ## How it works
 
-- While armed, a sample is stored every 10 ms (100 Hz), the last 30 s are kept.
+- While armed with the throttle stick up, a sample is stored every 10 ms
+  (100 Hz), the last 30 s are kept. Time armed with the stick down is not
+  logged, so it cannot push the flight out of the ring; `ms` counts samples.
 - Logging stops at disarm, so **the last sample is the moment of the cut-off**.
   The reason of the last disarm (`SwA`, `tilted too far`, `rotating too fast`,
   `radio link lost`, ...) is printed above the data.

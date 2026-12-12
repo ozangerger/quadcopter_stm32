@@ -1,5 +1,5 @@
 // On-board flight log, for runs with the USB cable unplugged (docs/flight_log.md).
-// While armed, roll and pitch, the setpoints, gyro, controller output, the
+// While armed with the throttle stick up, roll and pitch, the setpoints, gyro, controller output, the
 // motor pulses and the battery voltage are stored every 10 ms in a ring in AXI
 // SRAM. Logging stops at disarm, so the last samples are the moment of the
 // cut-off. After a disarm, plug USB in and press `l`. The log is RAM only: it

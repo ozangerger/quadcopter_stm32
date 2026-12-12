@@ -295,7 +295,7 @@ static void controller_step(const float gyro_dps[3])
     if (arming_armed() && !was_armed) { rig_log_clear(); flightlog_clear(); }
     was_armed = arming_armed();
     static uint32_t fl_tick;
-    if (arming_armed() && ++fl_tick >= FLIGHTLOG_MS) {
+    if (arming_armed() && sticks.throttle > 0 && ++fl_tick >= FLIGHTLOG_MS) {   // not while armed but idle
         fl_tick = 0;
         flightlog_add(r - tr, p - tp, gyro_dps, &ctrl_out, thr_us, motor_cmd, battery_volts());
     }
