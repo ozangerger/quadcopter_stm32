@@ -1,0 +1,6 @@
+# STM32 ROM DFU bootloader (BOOT button held at power-up): allow flashing without sudo.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0664", GROUP="plugdev"
+
+# Our firmware's USB console: keep ModemManager from sending modem probes to it.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4001", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4001", ENV{ID_MM_DEVICE_IGNORE}="1"

@@ -1,0 +1,192 @@
+# Flight control design
+
+Decisions for frame layout, mixing, estimation and the control loops. Hardware
+and pins are in [hardware.md](hardware.md), calibration in
+[calibration.md](calibration.md).
+
+## Frame layout: X
+
+- X configuration: forward points between two arms.
+- FC mounted with its arrow pointing forward, so board axes = body axes. Only
+  the IMU-to-board rotations apply (ICM42688-P: yaw 180°, ICM42605: yaw 270°,
+  from ArduPilot's hwdef, to confirm on the bench).
+
+### Axes and sign convention (FRD)
+
+| Axis | Direction | Positive rotation      |
+|------|-----------|------------------------|
+| x    | forward   | roll: right side down  |
+| y    | right     | pitch: nose up         |
+| z    | down      | yaw: nose right (CW seen from above) |
+
+### Motor numbering and spin
+
+Numbered clockwise from front-right, seen from above. Props alternate
+CCW-CW-CCW-CW around the frame, so diagonals share a direction.
+
+```
+           front
+   M4 (CW)       M1 (CCW)
+        \         /
+         [ FC ↑ ]
+        /         \
+   M3 (CCW)      M2 (CW)
+```
+
+### Mixer
+
+T = throttle, R/P/Y = roll/pitch/yaw commands from the rate loop. A CCW motor
+twists the frame CW (yaw +).
+
+| Motor | Position    | Spin | T | R  | P  | Y  |
+|-------|-------------|------|---|----|----|----|
+| M1    | front-right | CCW  | 1 | −1 | +1 | +1 |
+| M2    | rear-right  | CW   | 1 | −1 | −1 | −1 |
+| M3    | rear-left   | CCW  | 1 | +1 | −1 | +1 |
+| M4    | front-left  | CW   | 1 | +1 | +1 | −1 |
+
+Output pads S1–S4 map to M1–M4 through a table in the firmware. It is filled in
+from the USB motor test, so the ESC wiring does not have to change.
+
+Saturation: if any motor would go above 1 or below idle, throttle is shifted
+(and if needed R/P/Y scaled down) so the attitude correction is kept. Holding
+attitude has priority over holding thrust.
+
+## Frame and rough numbers
+
+F450: 450 mm motor-to-motor diagonal, 225 mm from centre to each motor. The
+numbers below are estimates, assuming 2212-class 1000 kV motors (~55 g) with
+10×4.5" props on 3S. They are only for picking safe first values; real values
+come from the rig and logs.
+
+| Quantity                        | Estimate                                     |
+|---------------------------------|----------------------------------------------|
+| All-up weight                   | ~1.2 kg (frame 280 g, battery ~450 g, motors 220 g, ESCs 100 g, rest ~150 g) |
+| Max thrust per motor            | ~800 g → ~3.2 kg total, thrust/weight ~2.7   |
+| Hover thrust per motor          | ~300 g, around 50–60% command (thrust ≈ command²) |
+| Hover current                   | ~15–20 A total → ~13–16 min on 80% of 5500 mAh |
+| Roll/pitch arm (X, 225·sin45°)  | 0.159 m                                      |
+| Roll/pitch inertia              | ~0.011 kg·m²                                 |
+| Yaw inertia                     | ~0.02 kg·m²                                  |
+| Roll accel per 0.1 rate-loop output | ~55 rad/s²                               |
+
+The motors and props are large and SimonK updates at 400 Hz, so motor response
+is slow (roughly 50–80 ms). That limits how fast the rate loop can be tuned:
+expect a much softer tune than on a small racing quad.
+
+### Limits and first gains
+
+Units: rate-loop output is the per-motor command change in [−1, 1] (full range
+= 1000 µs), rates in rad/s, angles in rad.
+
+| Item                          | Start value                    |
+|-------------------------------|--------------------------------|
+| Max angle (angle mode)        | 30°                            |
+| Max roll/pitch rate setpoint  | 150 °/s                        |
+| Max yaw rate setpoint         | 90 °/s                         |
+| Angle loop P                  | 3 (rad/s per rad)              |
+| Roll/pitch rate P             | 0.01                           |
+| Roll/pitch rate I             | 0.005                          |
+| Roll/pitch rate D             | 0.0005                         |
+| Yaw rate P                    | 0.1                            |
+| Yaw rate I                    | 0.05                           |
+| Yaw rate D                    | 0                              |
+| Rate I limit                  | ±0.1                           |
+| Yaw output limit              | ±0.2 (keeps yaw from starving roll/pitch) |
+
+The roll/pitch P is about half of the model estimate (~0.02 for a ~10 rad/s
+loop with this motor lag). Tuning on the rig raises P until it just starts to
+oscillate, backs off, then adds D, then I.
+
+Yaw needs a higher gain because yaw torque comes only from prop drag: about
+3 rad/s² per 0.1 output, against ~55 rad/s² for roll.
+
+## Control structure
+
+```
+sticks ─> angle loop ─> rate setpoint ─> rate PID ─> mixer ─> S1–S4
+              ▲                             ▲
+       attitude estimate              filtered gyro
+```
+
+### Rate loop (inner, 1 kHz)
+
+- PID per axis on body rates.
+- D computed on the measured gyro rate, not the error (no setpoint kick).
+- I is clamped, and held at zero while throttle is low / not airborne.
+- Output normalised to [−1, 1] before the mixer.
+
+### Angle loop (outer, 1 kHz)
+
+- P controller: angle error → rate setpoint, with a rate limit.
+- Roll/pitch sticks set target angle, max 30° to start.
+- Yaw stick always sets a yaw rate (no heading hold).
+
+### Modes
+
+- **Angle (self-level)**: first flights.
+- **Acro (rate)**: later. Sticks set the rate loop setpoint directly.
+
+### Throttle
+
+Direct from CH3, from armed idle (~1100 µs) to max. Altitude hold (baro) is a
+later addition.
+
+## Attitude estimation
+
+- Mahony complementary filter on a quaternion, 1 kHz.
+- Gyro integrated after bias removal (see calibration.md).
+- Accel corrects roll/pitch drift. The correction is ignored when
+  |accel| is outside 1 g ± 0.15 g.
+- No magnetometer: yaw drifts slowly, which is fine with rate-controlled yaw.
+- Level trim from calibration is applied to the output angles.
+
+## Timing
+
+| Task                                    | Rate       |
+|-----------------------------------------|------------|
+| IMU read (timer-triggered SPI + DMA)    | 1 kHz      |
+| Estimator, angle loop, rate PID, mixer  | 1 kHz      |
+| Motor PWM update                        | 400 Hz     |
+| iBUS frames                             | ~143 Hz    |
+| Battery voltage                         | 50 Hz      |
+
+## Filtering (starting values)
+
+- Gyro: 2nd-order low-pass, ~80 Hz. 10" props hover around 5–6k rpm, so the
+  main vibration is near 90–100 Hz.
+- D term: low-pass ~50 Hz.
+- Notch filters only if logs show a clear vibration peak.
+- Logs go to the microSD card for tuning.
+
+## Safety
+
+| Condition                                      | Action                         |
+|------------------------------------------------|--------------------------------|
+| Arm: SwA on + throttle low + calibrated + link OK + tilt < 25° + VBAT > 10.5 V | arm |
+| SwA off                                        | disarm                         |
+| Tilt > 70° for 0.5 s                           | disarm (crash)                 |
+| No iBUS frame for 100 ms, on test rig          | motors to 1000 µs              |
+| No iBUS frame for 100 ms, in flight            | level, slow descent, then disarm |
+| VBAT < 3.5 V/cell (10.5 V)                     | warning (LED/buzzer)           |
+| VBAT < 3.3 V/cell (9.9 V)                      | land                           |
+
+## Bring-up order
+
+1. Props off, USB motor test: spin each output alone, record position and
+   direction, fill the S→M table. Reverse a motor by swapping two motor wires.
+2. Props off, battery out: tilt by hand and watch the motor commands on the
+   console in angle mode. The controller pushes back against the tilt:
+   - right side down → right motors M1 and M2 rise;
+   - nose down → front motors M1 and M4 rise;
+   - yaw-right stick → CCW motors M1 and M3 rise.
+
+   This checks every sign in the estimator, controller and mixer.
+3. Single-axis rig (rod through the roll axis): tune roll rate P → D → I.
+   Repeat for pitch. Yaw on a string.
+4. Tethered low hover in angle mode, over grass.
+
+## Open
+
+- Real all-up weight and motor model, to check the estimates above.
+- Final gains: from the single-axis rig and logs.
