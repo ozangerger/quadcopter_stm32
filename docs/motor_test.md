@@ -55,7 +55,13 @@ everything.
 | S3     | M3 rear-left   | CCW (correct)     | ≤1200 |
 | S4     | M4 front-left  | CW (correct)      | ≤1200 |
 
-Outputs S1–S4 drive M1–M4 in order, so no remapping is needed in firmware.
+**Correction, 2026-12-12 (later):** the table above was wrong. With the ESCs wired
+as first tested, S1–S4 spun M4, M3, M2, M1 in that order: the roll and yaw signs
+were reversed on the first tethered lifts (the quad spun CCW at up to 250°/s as
+the controller raised the wrong motors). Fixed in wiring: the signal leads of
+S1↔S4 and S2↔S3 were swapped, so S1–S4 now drive M1–M4 in order. After that the
+yaw runaway was gone. Lesson: check which *physical* motor each output drives,
+not only what the controller commands.
 
 All four directions confirmed on 2026-12-12. Motor speeds felt a bit uneven at
 1200 µs, before ESC calibration. After calibration they looked similar, with
