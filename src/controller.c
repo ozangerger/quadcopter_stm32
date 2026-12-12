@@ -14,9 +14,9 @@
 #define DEADBAND_US    8
 
 static const ctrl_gains_t FIRST_GAINS = {
-    .kp = { 0.02f,   0.02f,   0.1f  },   // roll/pitch near the design value, retune after the S1-S4 wiring fix
+    .kp = { 0.02f,   0.02f,   0.2f  },   // roll/pitch near the design value, retune after the S1-S4 wiring fix
     .ki = { 0.005f,  0.005f,  0.05f },
-    .kd = { 0.0005f, 0.0005f, 0.0f  },
+    .kd = { 0.0f,    0.0f,    0.0f  },   // roll/pitch D off: it amplified a 40 Hz pitch vibration
     .angle_p = 3.0f,
 };
 

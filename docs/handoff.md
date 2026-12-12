@@ -47,6 +47,11 @@ are lost when the board loses power, so set them up again:
   4.5, yaw rate P 0.2 (they were 0.01, 3, 0.1). Not yet flown with them.
   After the wiring fix they were reset to rate P 0.02, angle P 3, yaw P 0.1 and
   need to be tuned again.
+- Third flight log (correct wiring, rate P 0.02, angle P 3, yaw P 0.1): it got
+  light at about 1385 us average (hover is around 1385-1425, not 1500-1600),
+  attitude held within about +-7 deg while light, no runaway. Two problems: a
+  40 Hz pitch vibration amplified by the D term, and a steady yaw drift of about
+  -24 deg/s (P-only). Next defaults: roll/pitch D 0, yaw P 0.2.
 
 ## Open
 
