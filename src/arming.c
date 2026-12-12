@@ -24,7 +24,12 @@ static float stick_to_throttle(uint16_t stick)
     if (stick <= ARM_THR_LOW_MAX_US) return 0;
     if (stick > STICK_MAX_US) stick = STICK_MAX_US;
     float f = (float)(stick - ARM_THR_LOW_MAX_US) / (STICK_MAX_US - ARM_THR_LOW_MAX_US);
-    return f * (ARM_THR_MAX_US - ARM_RUN_MIN_US) / (float)(MOTOR_MAX_US - ARM_RUN_MIN_US);
+    // Two slopes: steep up to the knee (the quad is still on the ground there), then
+    // a gentle slope to the tether limit, so a hover correction is a small thrust change.
+    float us = f <= ARM_THR_KNEE_F
+        ? ARM_RUN_MIN_US + (ARM_THR_KNEE_US - ARM_RUN_MIN_US) * (f / ARM_THR_KNEE_F)
+        : ARM_THR_KNEE_US + (ARM_THR_MAX_US - ARM_THR_KNEE_US) * ((f - ARM_THR_KNEE_F) / (1.0f - ARM_THR_KNEE_F));
+    return (us - ARM_RUN_MIN_US) / (float)(MOTOR_MAX_US - ARM_RUN_MIN_US);
 }
 
 static const char *last_why = "not armed since boot";   // callers pass string literals

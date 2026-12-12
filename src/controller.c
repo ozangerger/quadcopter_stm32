@@ -4,19 +4,48 @@
 #define DEG2RAD        0.017453293f
 #define PI_F           3.14159265f
 
-#define GYRO_LPF_HZ    80.0f
+#define GYRO_LPF_HZ    50.0f
 #define DTERM_LPF_HZ   50.0f
 #define MAX_ANGLE      (30.0f * DEG2RAD)
 #define MAX_RP_RATE    (150.0f * DEG2RAD)
 #define MAX_YAW_RATE   (90.0f * DEG2RAD)
 // Integrator limit per axis (roll, pitch, yaw), on the 1.0 = 1000 us scale: 50, 50, 60 us.
 // It has to cover a centre-of-gravity offset (about 35 us at hover for 1.5 cm).
-static const float I_LIMIT[3] = { 0.05f, 0.05f, 0.06f };
+static const float I_LIMIT[3] = { 0.05f, 0.05f, 0.10f };
 #define YAW_LIMIT      0.2f
 #define DEADBAND_US    8
+// Feedforward: the rate of change of the commanded angle is added to the rate setpoint, so
+// a stick move is followed without waiting for an angle error to build up (the motors lag
+// by 50-80 ms). Gain 1 is exact for the angle loop; the derivative is low-passed.
+#define FF_ANGLE_GAIN  0.6f
+
+// Constant yaw torque that grows with the collective throttle. The CCW pair has to run
+// faster than the CW pair to hold yaw, and the gap scales with thrust. Fitted to flights 15-18
+// (total yaw torque needed ~35 us at 1400 us, ~80 us at 1500 us). Set a little under the
+// need, so the integrator only trims the rest. Collective t is on the 1.0 = 1000 us scale.
+#define YAW_BIAS_K   0.40f
+#define YAW_BIAS_T0  0.33f
+// Collective added per unit of proportional yaw torque (negative yaw torque adds), capped.
+// Scaled with the measured thrust sensitivity (0.27% per us, flight 24); tune it from a flight with yaw turns.
+#define YAW_THRUST_K   0.18f
+#define YAW_THRUST_MAX 0.010f
+// The yaw torque (bias included) is kept this far under the per-motor cap, after the roll and
+// pitch corrections, so a yaw turn never pushes a motor into the cap and costs collective.
+// Tilt compensation: a tilted quad loses vertical thrust (T cos(tilt)), so the collective is raised
+// by TILT_COLL_K per unit of extra thrust needed, 1/cos(tilt) - 1. Thrust changes about 0.27% per us
+// near hover (measured in flight 24: 2.7 mg per us, 0.27% of weight), so 1% more thrust is about
+// 3.7 us: K = 0.37 on the 1.0 = 1000 us scale.
+// Only while flying (collective above the lift-off point) and capped.
+#define TILT_COLL_K     0.37f
+#define TILT_COLL_MAX   0.030f
+#define TILT_MIN_COLL   0.385f
+#define YAW_CAP_MARGIN 0.020f
+#define YAW_LIMIT_STICK 0.10f      // yaw stick (0..1) above which the plain limit applies
+#define YAW_HOLD_EXTRA  0.040f     // extra yaw torque allowed to hold the heading (stick centred)
+#define FF_ANGLE_LPF_HZ 10.0f
 
 static const ctrl_gains_t FIRST_GAINS = {
-    .kp = { 0.02f,   0.02f,   0.2f  },   // roll/pitch near the design value, retune after the S1-S4 wiring fix
+    .kp = { 0.035f,  0.035f,  0.2f  },   // roll/pitch near the design value, retune after the S1-S4 wiring fix
     .ki = { 0.04f,   0.04f,   0.05f },
     .kd = { 0.0f,    0.0f,    0.0f  },   // roll/pitch D off: it amplified a 40 Hz pitch vibration
     .angle_p = 3.0f,
@@ -36,7 +65,10 @@ static float stick(uint16_t us)
 {
     int d = (int)us - 1500;
     if (d > -DEADBAND_US && d < DEADBAND_US) return 0;
-    return clampf(d / 500.0f, -1, 1);
+    // Continuous: starts from 0 at the edge of the dead zone, so a radio trim of a few
+    // us beyond it is a small angle (the radio trims are used to null the hover drift).
+    d += d > 0 ? -DEADBAND_US : DEADBAND_US;
+    return clampf(d / (500.0f - DEADBAND_US), -1, 1);
 }
 
 void ctrl_sticks_from_rc(const uint16_t *ch, ctrl_sticks_t *s)
@@ -73,15 +105,18 @@ void controller_init(controller_t *c, float sample_hz)
     for (int i = 0; i < 3; i++) {
         biquad_lowpass(&c->gyro_lpf[i], GYRO_LPF_HZ, sample_hz);
         c->prev_rate[i] = c->d_lpf[i] = c->integ[i] = 0;
+        if (i < 2) c->prev_asp[i] = c->asp_rate[i] = 0;
     }
     c->started = false;
+    c->yaw_sat = 0;
     c->gains = FIRST_GAINS;
     c->axes = CTRL_ALL;
 }
 
 // Throttle gives way to attitude: scale the corrections if they cannot fit
-// between idle and full, then shift the throttle so that they do.
-static void mix(float throttle, const float torque[3], float motor[4])
+// between idle and the per-motor ceiling, then shift the collective so that they do.
+// `coll_adj` is added to the collective first (yaw thrust compensation).
+static void mix(float throttle, float coll_adj, const float torque[3], float motor[4])
 {
     float corr[4], lo = 0, hi = 0;
     for (int m = 0; m < 4; m++) {
@@ -89,15 +124,16 @@ static void mix(float throttle, const float torque[3], float motor[4])
         lo = fminf(lo, corr[m]);
         hi = fmaxf(hi, corr[m]);
     }
-    float range = 1.0f - CTRL_IDLE;
+    float range = CTRL_MOTOR_MAX - CTRL_IDLE;
     if (hi - lo > range) {
         float k = range / (hi - lo);
         for (int m = 0; m < 4; m++) corr[m] *= k;
         lo *= k;
         hi *= k;
     }
-    float t = clampf(CTRL_IDLE + throttle * range, CTRL_IDLE - lo, 1.0f - hi);
-    for (int m = 0; m < 4; m++) motor[m] = clampf(t + corr[m], CTRL_IDLE, 1.0f);
+    float t = clampf(CTRL_IDLE + throttle * (1.0f - CTRL_IDLE) + coll_adj,
+                     CTRL_IDLE - lo, CTRL_MOTOR_MAX - hi);
+    for (int m = 0; m < 4; m++) motor[m] = clampf(t + corr[m], CTRL_IDLE, CTRL_MOTOR_MAX);
 }
 
 void controller_update(controller_t *c, float roll_deg, float pitch_deg, const float gyro_dps[3],
@@ -107,8 +143,15 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
     float sp[3];
     out->angle_sp[0] = s->roll * MAX_ANGLE;
     out->angle_sp[1] = s->pitch * MAX_ANGLE;
-    sp[0] = clampf(c->gains.angle_p * (out->angle_sp[0] - roll_deg  * DEG2RAD), -MAX_RP_RATE, MAX_RP_RATE);
-    sp[1] = clampf(c->gains.angle_p * (out->angle_sp[1] - pitch_deg * DEG2RAD), -MAX_RP_RATE, MAX_RP_RATE);
+    float ff_alpha = dt / (dt + 1.0f / (2 * PI_F * FF_ANGLE_LPF_HZ));
+    float att[2] = { roll_deg * DEG2RAD, pitch_deg * DEG2RAD };
+    for (int i = 0; i < 2; i++) {
+        float d = c->started ? (out->angle_sp[i] - c->prev_asp[i]) / dt : 0;
+        c->prev_asp[i] = out->angle_sp[i];
+        c->asp_rate[i] += ff_alpha * (d - c->asp_rate[i]);
+        sp[i] = clampf(c->gains.angle_p * (out->angle_sp[i] - att[i]) + FF_ANGLE_GAIN * c->asp_rate[i],
+                       -MAX_RP_RATE, MAX_RP_RATE);
+    }
     sp[2] = s->yaw * MAX_YAW_RATE;
 
     float alpha = dt / (dt + 1.0f / (2 * PI_F * DTERM_LPF_HZ));
@@ -120,8 +163,11 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
 
         float err = sp[i] - rate;
         bool on = c->axes & (1u << i);
+        // Yaw integrator held while the yaw torque is limited by the cap and the error pushes further.
+        bool frozen = i == 2 && ((c->yaw_sat > 0 && err > 0) || (c->yaw_sat < 0 && err < 0));
         c->integ[i] = integrate && on
-                    ? clampf(c->integ[i] + c->gains.ki[i] * err * dt, -I_LIMIT[i], I_LIMIT[i]) : 0;
+                    ? (frozen ? c->integ[i]
+                              : clampf(c->integ[i] + c->gains.ki[i] * err * dt, -I_LIMIT[i], I_LIMIT[i])) : 0;
         out->torque[i] = on ? c->gains.kp[i] * err + c->integ[i]
                               - c->gains.kd[i] * c->d_lpf[i]               // D on measurement
                             : 0;
@@ -131,5 +177,44 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
     }
     c->started = true;
     out->torque[2] = clampf(out->torque[2], -YAW_LIMIT, YAW_LIMIT);
-    mix(s->throttle, out->torque, out->motor);
+    float coll_adj = 0;
+    c->yaw_sat = 0;
+    if (c->axes & (1u << 2)) {
+        float ref = s->throttle_ref > 0 ? s->throttle_ref : s->throttle;
+        float coll_ref = CTRL_IDLE + ref * (1.0f - CTRL_IDLE);
+        float bias = coll_ref > YAW_BIAS_T0 ? YAW_BIAS_K * (coll_ref - YAW_BIAS_T0) : 0;
+        float yaw = out->torque[2] + bias;
+        // Limit the yaw torque so that no motor goes above the cap: the CCW pair (yaw +) in a
+        // clockwise turn, the CW pair (yaw -) in a counter-clockwise one. The roll and pitch
+        // corrections come first. The bias itself is never limited.
+        float coll = CTRL_IDLE + s->throttle * (1.0f - CTRL_IDLE);
+        float hi = 1e3f, lo = -1e3f;
+        for (int m = 0; m < 4; m++) {
+            float room = CTRL_MOTOR_MAX - YAW_CAP_MARGIN - coll
+                         - (MIX[m][0] * out->torque[0] + MIX[m][1] * out->torque[1]);
+            if (MIX[m][2] > 0) hi = fminf(hi, room); else lo = fmaxf(lo, -room);
+        }
+        hi = fmaxf(hi, bias);
+        lo = fminf(lo, bias);
+        // A turn the pilot asks for is held under the cap. Holding the heading against a drift (stick
+        // centred) may go YAW_HOLD_EXTRA beyond it, at the price of some collective: in flight 22
+        // the plain limit stopped the controller from countering a drift of -40 deg/s at 1520 us,
+        // because the hover itself needs ~100 us of yaw.
+        float extra = fabsf(s->yaw) > YAW_LIMIT_STICK ? 0.0f : YAW_HOLD_EXTRA;
+        if (yaw > hi + extra) { yaw = hi + extra; c->yaw_sat = 1; }
+        else if (yaw < lo - extra) { yaw = lo - extra; c->yaw_sat = -1; }
+        out->torque[2] = yaw;
+        // The CCW pair runs faster, so its thrust moves more per us than the CW pair's. Lowering
+        // the CCW pair for a yaw turn therefore loses a little net thrust (about 1.2% per 25 us)
+        // and raising it gains some. Cancel that with the proportional yaw part, linear in it.
+        float p_yaw = yaw - bias - c->integ[2];
+        coll_adj = clampf(-YAW_THRUST_K * p_yaw, -YAW_THRUST_MAX, YAW_THRUST_MAX);
+    }
+    float coll_now = CTRL_IDLE + s->throttle * (1.0f - CTRL_IDLE);
+    if (coll_now >= TILT_MIN_COLL) {
+        float cr = cosf(roll_deg * DEG2RAD), cp = cosf(pitch_deg * DEG2RAD);
+        float c_tilt = fmaxf(cr * cp, 0.7f);
+        coll_adj += clampf(TILT_COLL_K * (1.0f / c_tilt - 1.0f), 0, TILT_COLL_MAX);
+    }
+    mix(s->throttle, coll_adj, out->torque, out->motor);
 }

@@ -35,6 +35,8 @@
 #include "fault.h"
 #include "rig.h"
 #include "flightlog.h"
+#include "estimation/lpf2.h"
+#include "estimation/notch.h"
 #include "cal_manager.h"
 #include "watchdog.h"
 #include "estimation/attitude.h"
@@ -65,6 +67,65 @@ static stats_t noise[NUM_IMUS];   // 1 s window for noise stats
 typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_MIX, MODE_VBAT, MODE_PAUSE } out_mode_t;
 
 static attitude_t att;
+static attitude_t att2;           // IMU2's own filter, only for the flight log
+
+// Accelerometer low-pass in front of the attitude filters: motor vibration is
+// far above 15 Hz and, unfiltered, it made the 1 g gate reject almost every sample.
+#define ACC_LPF_HZ 15.0f
+typedef struct { lpf2_t f[3]; } acc_lpf_t;
+static acc_lpf_t alpf[2];
+static void acc_lpf_init(void)
+{
+    for (int i = 0; i < 2; i++) for (int a = 0; a < 3; a++) lpf2_init(&alpf[i].f[a], ACC_LPF_HZ, 1000.0f);
+}
+static void acc_lpf_apply(int imu, const float in[3], float out[3])
+{
+    for (int a = 0; a < 3; a++) out[a] = lpf2_apply(&alpf[imu].f[a], in[a]);
+}
+
+// Gyro notch bank (throttle tracked). Applied to the gyro for both the controller and
+// the attitude filters. The accel correction is strong on the ground (it fixes level
+// before lift-off) and weak in flight, where thrust points along body z and the
+// accel cannot see a real tilt: the gyro carries it.
+#define ATT_KP_FLIGHT    0.1f
+#define ATT_KP_FLIGHT_US 1300.0f
+static notch_t gnotch[NOTCH_N], gnotch2[NOTCH_N];
+static uint32_t gnotch_ms;
+
+// Raw 1 kHz capture state, set by controller_step (armed with the throttle stick up).
+static bool  raw_cap;
+static float raw_thr_us;
+
+// Accelerometer of IMU1 summed over one log period (flight log diagnostics).
+static struct { float sum[3], nsum, nsq; unsigned n, used; } facc;
+static void facc_add(const float a[3], bool used)
+{
+    float n = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+    for (int i = 0; i < 3; i++) facc.sum[i] += a[i];
+    facc.nsum += n; facc.nsq += n * n; facc.n++;
+    if (used) facc.used++;
+}
+static fl_extra_t facc_take(float tr, float tp)
+{
+    fl_extra_t x = { 0 };
+    if (facc.n) {
+        float m[3];
+        for (int i = 0; i < 3; i++) m[i] = facc.sum[i] / facc.n;
+        float mean = facc.nsum / facc.n, var = facc.nsq / facc.n - mean * mean;
+        x.acc_roll  = atan2f(-m[1], -m[2]) * 57.29578f - tr;
+        x.acc_pitch = atan2f(m[0], sqrtf(m[1] * m[1] + m[2] * m[2])) * 57.29578f - tp;
+        x.acc_norm_g = mean;
+        x.acc_vib_g  = var > 0 ? sqrtf(var) : 0;
+        x.acc_used   = (float)facc.used;
+    }
+    memset(&facc, 0, sizeof(facc));
+    if (att2.initialised) {
+        float r, p, y;
+        attitude_euler_deg(&att2, &r, &p, &y);
+        x.i2_roll = r - tr; x.i2_pitch = p - tp;
+    }
+    return x;
+}
 static controller_t ctrl;
 static ctrl_out_t   ctrl_out;
 static uint32_t     ctrl_ms;       // millis() of the last controller step
@@ -142,7 +203,7 @@ static void print_status(void)
     }
     cal_print_status();
     console_printf("  battery %.2f V (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
-    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  l flight log  h help  (DFU! = bootloader)\r\n"
+    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  l flight log  g raw capture  k id capture  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
 }
 
@@ -271,6 +332,27 @@ static void print_attitude(void)
                    cal_busy() ? "   [calibrating]" : "");
 }
 
+// Battery compensation. The throttle needed to hover rises as the pack sags: about 1450-1460 us
+// at 12.2-12.5 V and 1520-1540 us at 11.0-11.1 V (flights 19 and 20), which fits an offset
+// above idle that scales with (V_REF / V)^1.6. Scaling the stick throttle by this gain keeps
+// the hover at the same stick position and the thrust at full stick the same. The voltage is
+// slowly filtered, so the extra load of a throttle change does not feed back into the throttle.
+#define BATT_REF_V       11.1f
+#define BATT_COMP_EXP    1.6f
+#define BATT_COMP_MIN    0.75f
+#define BATT_COMP_MAX    1.25f
+#define BATT_COMP_TAU_S  2.0f
+static float batt_throttle_gain(void)
+{
+    static float vf;
+    float v = battery_volts();
+    if (!(v > 6.0f)) return 1.0f;                  // no reading yet
+    if (vf <= 0 || !arming_armed()) vf = v;        // follow while on the ground
+    else vf += (v - vf) * (0.001f / (0.001f + BATT_COMP_TAU_S));
+    float k = powf(BATT_REF_V / vf, BATT_COMP_EXP);
+    return k < BATT_COMP_MIN ? BATT_COMP_MIN : k > BATT_COMP_MAX ? BATT_COMP_MAX : k;
+}
+
 // One controller step. Sticks are centred and throttle zero without a radio link.
 static void controller_step(const float gyro_dps[3])
 {
@@ -281,7 +363,8 @@ static void controller_step(const float gyro_dps[3])
     float r, p, y, tr, tp;
     attitude_euler_deg(&att, &r, &p, &y);
     cal_level_trim(&tr, &tp);
-    sticks.throttle = arming_throttle();           // 0 while disarmed, bench limited
+    sticks.throttle_ref = arming_throttle();       // 0 while disarmed, bench limited
+    sticks.throttle = sticks.throttle_ref * batt_throttle_gain();
     // The integrator only runs on the rig: otherwise there is no telling whether
     // the quad is free to move, and it would wind up.
     float thr_us = ARM_RUN_MIN_US + sticks.throttle * (MOTOR_MAX_US - ARM_RUN_MIN_US);
@@ -297,12 +380,16 @@ static void controller_step(const float gyro_dps[3])
 
     static uint32_t log_tick;
     static bool was_armed;
-    if (arming_armed() && !was_armed) { rig_log_clear(); flightlog_clear(); }
+    if (arming_armed() && !was_armed) { rig_log_clear(); flightlog_clear(); flightlog_raw_clear(); flightlog_idcap_clear(); }
+    raw_cap = arming_armed() && sticks.throttle > 0;
+    raw_thr_us = thr_us;
     was_armed = arming_armed();
     static uint32_t fl_tick;
-    if (arming_armed() && sticks.throttle > 0 && ++fl_tick >= FLIGHTLOG_MS) {   // not while armed but idle
+    if (++fl_tick >= FLIGHTLOG_MS) {
         fl_tick = 0;
-        flightlog_add(r - tr, p - tp, gyro_dps, &ctrl_out, thr_us, motor_cmd, battery_volts());
+        fl_extra_t fx = facc_take(tr, tp);
+        if (arming_armed() && sticks.throttle > 0)          // not while armed but idle
+            flightlog_add(r - tr, p - tp, gyro_dps, &ctrl_out, thr_us, motor_cmd, battery_volts(), &fx);
     }
     if (rig_active() && arming_armed() && sticks.throttle > 0 && ++log_tick >= RIG_LOG_MS) {
         log_tick = 0;
@@ -545,6 +632,16 @@ static void handle_key(int c)
         else                flightlog_dump_start(arming_last_disarm());
         return;
     }
+    if (c == 'k') {                                 // 250 Hz system identification capture
+        if (arming_armed()) console_printf("disarm first (SwA up)\r\n");
+        else                flightlog_idcap_dump_start();
+        return;
+    }
+    if (c == 'g') {                                 // raw 1 kHz gyro/accel capture (for the FFT)
+        if (arming_armed()) console_printf("disarm first (SwA up)\r\n");
+        else                flightlog_raw_dump_start();
+        return;
+    }
     if (test) { motor_test_on(); return; }
     if (cal)  { escal_start(); return; }
     if (arming_armed() && c && strchr("idfh?", c)) return;             // would disturb the loop
@@ -704,6 +801,8 @@ int main(void)
     bool imu_ok[NUM_IMUS] = { imus[0].ok, imus[1].ok };
     cal_boot_start(imu_ok);
     attitude_init(&att, ATT_KP);
+    attitude_init(&att2, ATT_KP);
+    acc_lpf_init();
     controller_init(&ctrl, 1000);
 
     bool was_connected = false;
@@ -748,8 +847,43 @@ int main(void)
                 if (i == 0 && cal_gyro_ready(0)) {       // IMU1 drives the estimate
                     float g[3];
                     cal_correct_gyro(0, s.gyro_dps, g);
-                    attitude_update(&att, g, s.accel_g, 0.001f);
-                    controller_step(g);
+                    float af[3], gn[3];
+                    if ((uint32_t)(now - gnotch_ms) >= 10u) {            // follow the throttle
+                        gnotch_ms = now;
+                        float f1 = notch_f1_from_thr(raw_thr_us);
+                        for (int h = 0; h < NOTCH_N; h++)
+                            if (fabsf(gnotch[h].f - f1 * (h + 1)) > 0.3f) {
+                                notch_set(&gnotch[h], f1 * (h + 1), 1000.0f);
+                                float *dst = (float *)&gnotch2[h];            // same coefficients, own state
+                                const float *src = (const float *)&gnotch[h];
+                                for (int i = 0; i < 5; i++) dst[i] = src[i];
+                                gnotch2[h].f = gnotch[h].f;
+                            }
+                    }
+                    for (int a = 0; a < 3; a++) {
+                        gn[a] = g[a];
+                        for (int h = 0; h < NOTCH_N; h++) gn[a] = notch_apply(&gnotch[h], a, gn[a]);
+                    }
+                    att.kp = raw_thr_us >= ATT_KP_FLIGHT_US ? ATT_KP_FLIGHT : ATT_KP;
+                    acc_lpf_apply(0, s.accel_g, af);
+                    attitude_update(&att, gn, af, 0.001f);
+                    facc_add(s.accel_g, att.accel_used);
+                    if (raw_cap) flightlog_raw_add(g, s.accel_g, raw_thr_us, gn[1]);
+                    controller_step(gn);
+                    if (raw_cap) flightlog_idcap_add(g, s.accel_g, raw_thr_us, motor_cmd, &ctrl_out);
+                }
+                if (i == 1 && cal_gyro_ready(1)) {       // IMU2: log-only second opinion
+                    float g2[3];
+                    cal_correct_gyro(1, s.gyro_dps, g2);
+                    float af2[3];
+                    acc_lpf_apply(1, s.accel_g, af2);
+                    float g2n[3];
+                    for (int a = 0; a < 3; a++) {
+                        g2n[a] = g2[a];
+                        for (int h = 0; h < NOTCH_N; h++) g2n[a] = notch_apply(&gnotch2[h], a, g2n[a]);
+                    }
+                    att2.kp = raw_thr_us >= ATT_KP_FLIGHT_US ? ATT_KP_FLIGHT : ATT_KP;
+                    attitude_update(&att2, g2n, af2, 0.001f);
                 }
             } else {
                 win[i].read_errors++;

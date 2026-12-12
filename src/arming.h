@@ -13,8 +13,12 @@
 
 #define ARM_THR_LOW_MAX_US  1050u   // stick at or below this: motors stopped
 #define ARM_RUN_MIN_US      ((uint16_t)(1000.0f + CTRL_IDLE * 1000.0f + 0.5f))  // lowest running output
-#define ARM_THR_MAX_US      1550u   // average output at full stick (tether limit)
-#define ARM_MOTOR_MAX_US    1650u   // no single motor above this (tether limit)
+#define ARM_THR_MAX_US      1590u   // average output at full stick, reference at 11.1 V (battery compensation scales it)
+#define ARM_THR_KNEE_F      0.55f   // stick position (0..1 above the dead zone) of the throttle knee
+#define ARM_THR_KNEE_US     1460.0f // average output at the knee; hover is about 1500-1525 us
+#define ARM_MOTOR_MAX_US    1700u   // no single motor above this
+_Static_assert(ARM_MOTOR_MAX_US == 1000 + (int)(CTRL_MOTOR_MAX * 1000.0f + 0.5f),
+               "ARM_MOTOR_MAX_US must match CTRL_MOTOR_MAX in controller.h");
 #define ARM_TILT_MAX_DEG    45.0f   // tilted further than this ...
 #define ARM_TILT_MS         100u    // ... for this long: disarm
 #define ARM_RATE_MAX_DPS    250.0f  // rolling or pitching faster: disarm (bench limit)

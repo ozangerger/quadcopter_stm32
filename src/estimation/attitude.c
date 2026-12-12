@@ -3,7 +3,7 @@
 
 #define DEG2RAD 0.017453293f
 #define RAD2DEG 57.29578f
-#define ACC_GATE 0.15f   // use accel only when |a| is within 1 g +- this
+#define ACC_GATE 0.25f   // use accel only when |a| (low-passed) is within 1 g +- this
 
 void attitude_init(attitude_t *a, float kp)
 {

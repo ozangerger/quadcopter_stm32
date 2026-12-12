@@ -7,6 +7,10 @@
 // Lowest command of a running motor (1150 us): below this not every motor
 // started with its propeller on.
 #define CTRL_IDLE  0.15f
+// Highest command of a single motor (1700 us). The mixer keeps every motor
+// under it by lowering the collective, so roll and pitch keep their authority. Must equal
+// ARM_MOTOR_MAX_US (arming.h), which only clips as a backstop.
+#define CTRL_MOTOR_MAX  0.70f
 
 #define CTRL_ROLL   1u
 #define CTRL_PITCH  2u
@@ -15,7 +19,8 @@
 
 typedef struct {
     float roll, pitch, yaw;     // -1..1: right side down +, nose up +, nose right +
-    float throttle;             // 0..1
+    float throttle;             // 0..1, after battery compensation
+    float throttle_ref;         // 0..1, before it (0 = same as throttle); yaw bias is fitted on this
 } ctrl_sticks_t;
 
 typedef struct { float b0, b1, b2, a1, a2, z1, z2; } biquad_t;
@@ -32,6 +37,9 @@ typedef struct {
     float    prev_rate[3];      // rad/s, filtered
     float    d_lpf[3];          // rad/s^2
     float    integ[3];
+    float    prev_asp[2];       // rad, previous angle setpoint (roll, pitch)
+    float    asp_rate[2];       // rad/s, filtered rate of change of the angle setpoint
+    int      yaw_sat;           // +1/-1: yaw torque was limited by the motor cap, last step
     bool     started;
 } controller_t;
 

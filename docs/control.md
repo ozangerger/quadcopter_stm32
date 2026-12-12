@@ -47,9 +47,37 @@ twists the frame CW (yaw +).
 Output pads S1–S4 map to M1–M4 through a table in the firmware. It is filled in
 from the USB motor test, so the ESC wiring does not have to change.
 
-Saturation: if any motor would go above 1 or below idle, throttle is shifted
-(and if needed R/P/Y scaled down) so the attitude correction is kept. Holding
-attitude has priority over holding thrust.
+Saturation: if any motor would go above the per-motor ceiling (1700 µs,
+`CTRL_MOTOR_MAX`) or below idle, throttle is shifted (and if needed R/P/Y
+scaled down) so the attitude correction is kept. Holding attitude has priority over
+holding thrust. The ceiling is in the mixer, not only in the output clip: in flight
+19 motor M1 sat on a clip for almost half the time and lost its roll/pitch authority.
+
+Yaw bias: the CCW pair has to run faster than the CW pair to hold yaw, and the gap
+grows with thrust. A constant `0.40 × (collective − 0.33)` is added to the yaw torque
+(about 28 µs at 1400 µs, 68 µs at 1500 µs, 85 µs at 1540 µs), fitted to flights 15–18.
+The integrator only trims the rest. The log's `tq_y_us` includes the bias.
+
+Yaw limit near the cap: the yaw torque (bias included) is kept 20 µs under the per-motor
+cap after the roll and pitch corrections, so a clockwise turn cannot push M1 and M3 into
+the cap and cost collective (flight 21, 28.0–28.5 s: the motor average fell 20–45 µs). The
+bias itself is never limited, and the yaw integrator is held while the limit is active.
+At hover (1500 µs) a clockwise turn is limited to about 60 µs above the bias; a
+counter-clockwise turn is not limited there. The limit only applies while the yaw stick is
+past 10%: with the stick centred the controller may go 40 µs beyond it to hold the heading
+(flight 22: the plain limit stopped it from countering a −40 °/s drift at 1520 µs, where the
+hover needs about 100 µs of yaw, and the quad spun).
+
+Tilt compensation: a tilted quad loses vertical thrust (T·cos tilt). The collective is
+raised by `0.37 × (1/cos(tilt) − 1)` (tilt from the roll and pitch estimate), capped at
+30 µs and only above the lift-off throttle (about 1385 µs). 1% more thrust is about 3.7 µs
+(measured in flight 24: 2.7 mg per µs, 0.27% per µs near hover), so 10° of tilt adds about 6 µs, 20° about 23 µs. The log's
+`thr_us` is the stick collective and does not include it.
+
+Yaw thrust compensation: lowering the CCW pair for a yaw turn loses a little net
+thrust, because that pair is on the steeper part of the thrust curve. The collective
+is raised by `0.18 ×` the proportional yaw torque (negative yaw torque adds), capped
+at ±10 µs. The factor is scaled from the measured thrust sensitivity.
 
 ## Frame and rough numbers
 
@@ -128,8 +156,17 @@ sticks ─> angle loop ─> rate setpoint ─> rate PID ─> mixer ─> S1–S4
 
 ### Throttle
 
-Direct from CH3, from armed idle (1150 µs) to max. Altitude hold (baro) is a
-later addition.
+From CH3 through a two-slope curve: armed idle (1150 µs) at the bottom of the
+stick, 1460 µs at 55% of the travel, and 1590 µs at full stick (a reference at 11.1 V; the battery compensation scales it).
+The upper slope (about 29 µs per 100 µs of stick) keeps hover corrections
+small. Altitude hold (baro) is a later addition.
+
+Battery compensation: the throttle above idle is multiplied by `(11.1 V / V)^1.6`
+(limited to 0.75–1.25, voltage filtered over 2 s while armed), so the hover stays at the
+same stick position as the pack sags and full stick gives the same thrust. Fitted from
+flights 19 and 20: hover about 1450–1460 µs at 12.2–12.5 V and 1520–1540 µs at 11.0–11.1 V.
+The log's `thr_us` is the compensated collective; the yaw bias is fitted on the
+uncompensated one, so it follows the thrust, not the voltage.
 
 ## Attitude estimation
 
@@ -152,7 +189,7 @@ later addition.
 
 ## Filtering (starting values)
 
-- Gyro: 2nd-order low-pass, ~80 Hz. 10" props hover around 5–6k rpm, so the
+- Gyro: 2nd-order low-pass, ~50 Hz (was 80 Hz until flight 18). 10" props hover around 5–6k rpm, so the
   main vibration is near 90–100 Hz.
 - D term: low-pass ~50 Hz.
 - Notch filters only if logs show a clear vibration peak.
@@ -179,9 +216,10 @@ later addition.
   or ESC calibration is running. After a refusal, a disarm or a link loss, SwA
   has to go up again first.
 - Armed: stick at the bottom (≤ 1050) = motors stopped, whatever the controller
-  asks. Above that the controller drives M1–M4 (= S1–S4): average 1150–1550 µs
-  from the stick, each motor limited to 1150–1650 µs (tether limits, raised
-  from 1400/1500 on 2026-12-12 so the quad can lift; it could not before).
+  asks. Above that the controller drives M1–M4 (= S1–S4): average 1150–1590 µs
+  from the stick (reference at 11.1 V), each motor limited to 1150–1700 µs (limits raised
+  from 1400/1500 on 2026-12-12 so the quad can lift, and from 1550/1650 after flight 25, when
+  the hover reached the old ceiling and the quad could not climb).
 - Tilt past 45° for 0.1 s disarms, as does rolling or pitching faster than
   250°/s, or 20 ms without gyro data. These are bench limits.
 - A hardware watchdog (1 s) starts at the first arm and resets the board if the
