@@ -39,13 +39,16 @@ are lost when the board loses power, so set them up again:
 - Host tests for arming, controller, rig and battery logic were run from a
   temporary folder and are not in the repository.
 
-## Working from macOS (not tried)
+## Working from macOS (build and flash checked)
 
-- The serial port is `/dev/cu.usbmodem*`, not `/dev/ttyACM0`.
-  Console: `python3 -m serial.tools.miniterm <port> 115200`.
-- `scripts/flash.sh` uses `lsusb`, which macOS does not have. Replace that check
-  with `dfu-util -l` and pass `PORT=<port>`. Or hold BOOT while plugging in USB
-  and run `dfu-util -a 0 -d 0483:df11 -s 0x08000000:leave -D build/fw.bin`.
-- Needs `dfu-util`, `cmake`, an `arm-none-eabi` GCC and `pyserial`. Run
-  `scripts/fetch_deps.sh`, then `cmake -S . -B build && cmake --build build`.
-- `build/` and `third_party/` are not in git.
+- Needs `dfu-util` (`brew install dfu-util`), `cmake`, an `arm-none-eabi` GCC
+  and `pyserial`. Homebrew Python refuses a global pip install, so use a venv:
+  `python3 -m venv .venv-tools && .venv-tools/bin/pip install pyserial`.
+- Run `scripts/fetch_deps.sh`, then `cmake -S . -B build && cmake --build build`.
+  `build/` and `third_party/` are not in git; `cmake/` and `linker/` are.
+- Flash with `scripts/flash.sh`. It finds `/dev/cu.usbmodem*` by itself (or set
+  `PORT=<port>`) and uses `.venv-tools` for pyserial. Or hold BOOT while
+  plugging in USB and run
+  `dfu-util -a 0 -d 0483:df11 -s 0x08000000:leave -D build/fw.bin`.
+- Console: `.venv-tools/bin/python -m serial.tools.miniterm <port> 115200`.
+  The serial console itself has not been tried from macOS yet.
