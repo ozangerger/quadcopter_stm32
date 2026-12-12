@@ -127,13 +127,14 @@ static int16_t i16(float v) { return (int16_t)(v > 32767 ? 32767 : v < -32768 ? 
 void rig_log_add(const ctrl_out_t *o, float angle_deg, float raw_rate_dps, float throttle_us)
 {
     rig_sample_t *s = &log_buf[log_next];
-    s->angle_sp = i16(o->angle_sp[axis] * RAD2DEG * 10);
+    unsigned a = rig_axis_index();      // not `axis`: the arm axis would read yaw
+    s->angle_sp = i16(o->angle_sp[a] * RAD2DEG * 10);
     s->angle    = i16(angle_deg * 10);
-    s->rate_sp  = i16(o->rate_sp[axis] * RAD2DEG * 10);
-    s->rate     = i16(o->rate[axis] * RAD2DEG * 10);
+    s->rate_sp  = i16(o->rate_sp[a] * RAD2DEG * 10);
+    s->rate     = i16(o->rate[a] * RAD2DEG * 10);
     s->raw      = i16(raw_rate_dps * 10);
-    s->torque   = i16(o->torque[axis] * 10000);
-    s->integ    = i16(o->integ[axis] * 10000);
+    s->torque   = i16(o->torque[a] * 10000);
+    s->integ    = i16(o->integ[a] * 10000);
     s->throttle = i16(throttle_us);
     log_next = (log_next + 1) % RIG_LOG_LEN;
     if (log_count < RIG_LOG_LEN) log_count++;
