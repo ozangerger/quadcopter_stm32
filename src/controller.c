@@ -23,7 +23,8 @@ static const float I_LIMIT[3] = { 0.05f, 0.05f, 0.10f };
 // Feedforward: the rate of change of the commanded angle is added to the rate setpoint, so
 // a stick move is followed without waiting for an angle error to build up (the motors lag
 // by 50-80 ms). Gain 1 is exact for the angle loop; the derivative is low-passed.
-#define FF_ANGLE_GAIN  0.6f
+// 0.6 up to flight 42, where quick pitch moves went about 1 deg past the command.
+#define FF_ANGLE_GAIN  0.45f
 
 // Constant yaw torque that grows with the collective throttle. The CCW pair has to run
 // faster than the CW pair to hold yaw, and the gap scales with thrust. Fitted to flights 15-18
@@ -51,9 +52,9 @@ static const float I_LIMIT[3] = { 0.05f, 0.05f, 0.10f };
 #define FF_ANGLE_LPF_HZ 10.0f
 
 static const ctrl_gains_t FIRST_GAINS = {
-    .kp = { 0.035f,  0.035f,  0.2f  },   // roll/pitch near the design value, retune after the S1-S4 wiring fix
+    .kp = { 0.040f,  0.040f,  0.2f  },   // roll/pitch 0.035 up to flight 42
     .ki = { 0.04f,   0.04f,   0.05f },
-    .kd = { 0.00025f, 0.00025f, 0.0f },  // small roll/pitch D: phase margin (docs/control.md, "Motor lag")
+    .kd = { 0.0005f, 0.0005f, 0.0f },    // roll/pitch D: phase margin (docs/control.md, "Motor lag"); 0.00025 up to flight 42
     .angle_p = 3.0f,
 };
 

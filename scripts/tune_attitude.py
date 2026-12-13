@@ -24,6 +24,7 @@ SETS = {"now": (3, .035, .04, 0), "D25": (3, .035, .04, .00025), "A": (3, .035, 
         "B": (3, .040, .04, .0005), "C": (3, .045, .04, .001)}
 
 FS, H = 250.0, 0.001
+FF = 0.45          # FF_ANGLE_GAIN of src/controller.c; logs up to flight 42 were flown with 0.6
 AXES = {"roll": ("u_roll", "gx_dps", "sp_roll"), "pitch": ("u_pitch", "gy_dps", "sp_pitch")}
 LP50 = butter(2, 50, fs=1000, output="sos")
 NOTCH = np.vstack([tf2sos(*iirnotch(f, 3.0, fs=1000)) for f in (82.0, 164.0, 246.0, 62.0)])  # f1 at hover, resonance
@@ -86,7 +87,7 @@ def run(d, k, td, dist, gains):
                 notched = x                       # what the attitude estimate integrates
         ff += a_ff * ((d["asp"][i] - last_sp) / H - ff)
         last_sp = d["asp"][i]
-        err = min(max(ap * (d["asp"][i] - ang) + 0.6 * ff, -2.618), 2.618) - x
+        err = min(max(ap * (d["asp"][i] - ang) + FF * ff, -2.618), 2.618) - x
         integ = min(max(integ + ki * err * H, -0.05), 0.05)
         dlp += a_d * ((x - prev) / H - dlp)
         prev = x
