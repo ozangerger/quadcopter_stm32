@@ -8,7 +8,8 @@
 #define CAL_NUM_IMUS 2
 
 void cal_boot_start(const bool imu_ok[CAL_NUM_IMUS]);
-void cal_feed(int imu, const icm_sample_t *s);      // every IMU sample (1 kHz)
+void cal_feed(int imu, const icm_sample_t *s);      // every IMU sample (1 kHz); accel in IMU1's axes
+void cal_abort(int imu);                             // stop waiting for an IMU that has failed
 void cal_rc_update(const ibus_state_t *rc, uint32_t now_ms);
 void cal_rc_reset(void);                             // forget SwC (call while armed)
 bool cal_busy(void);                                 // a calibration window is running

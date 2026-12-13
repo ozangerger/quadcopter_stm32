@@ -39,6 +39,7 @@ typedef struct {
     float   accel_g[3];     // body axes, g
     float   gyro_dps[3];    // body axes, deg/s
     float   temp_c;
+    bool    fresh;          // the chip has put out a new sample since the last read
 } icm_sample_t;
 
 #define ICM42688P_WHOAMI 0x47
@@ -47,6 +48,8 @@ typedef struct {
 // Resets the chip, checks WHO_AM_I, sets +-16 g / +-2000 dps at 1 kHz.
 bool icm_init(icm_dev_t *dev);
 bool icm_read(icm_dev_t *dev, icm_sample_t *out);
+// Reads (and so clears) the data-ready flag: true if a sample arrived since it was last read.
+bool icm_data_ready(icm_dev_t *dev);
 
 // Debug: raw SPI transfer of [reg|0x80, 0...], n+1 bytes into rx.
 bool icm_debug_read(icm_dev_t *dev, uint8_t reg, uint8_t *rx, unsigned n);

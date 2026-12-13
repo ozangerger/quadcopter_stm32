@@ -39,6 +39,131 @@
     </DockSplitter>
    </Container>
   </Tab>
+  <Tab tab_name="Roll control" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="4" sizes="0.2500;0.2500;0.2500;0.2500">
+     <DockArea name="sp_roll, roll">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="sp_roll" color="#1f77b4"/>
+       <curve name="roll" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="roll_angle_p_dps, roll_ff_dps, roll_rate_sp_dps">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="roll_angle_p_dps" color="#1f77b4"/>
+       <curve name="roll_ff_dps" color="#d62728"/>
+       <curve name="roll_rate_sp_dps" color="#1ac938"/>
+      </plot>
+     </DockArea>
+     <DockArea name="roll_rate_sp_dps, roll_gyro_dps">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="roll_rate_sp_dps" color="#1f77b4"/>
+       <curve name="roll_gyro_dps" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="roll_p_us, int_r_us, roll_d_us, tq_r_us, roll_rest_us">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="roll_p_us" color="#1f77b4"/>
+       <curve name="int_r_us" color="#d62728"/>
+       <curve name="roll_d_us" color="#1ac938"/>
+       <curve name="tq_r_us" color="#ff7f0e"/>
+       <curve name="roll_rest_us" color="#9467bd"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="Pitch control" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="4" sizes="0.2500;0.2500;0.2500;0.2500">
+     <DockArea name="sp_pitch, pitch">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="sp_pitch" color="#1f77b4"/>
+       <curve name="pitch" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="pitch_angle_p_dps, pitch_ff_dps, pitch_rate_sp_dps">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="pitch_angle_p_dps" color="#1f77b4"/>
+       <curve name="pitch_ff_dps" color="#d62728"/>
+       <curve name="pitch_rate_sp_dps" color="#1ac938"/>
+      </plot>
+     </DockArea>
+     <DockArea name="pitch_rate_sp_dps, pitch_gyro_dps">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="pitch_rate_sp_dps" color="#1f77b4"/>
+       <curve name="pitch_gyro_dps" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="pitch_p_us, int_p_us, pitch_d_us, tq_p_us, pitch_rest_us">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="pitch_p_us" color="#1f77b4"/>
+       <curve name="int_p_us" color="#d62728"/>
+       <curve name="pitch_d_us" color="#1ac938"/>
+       <curve name="tq_p_us" color="#ff7f0e"/>
+       <curve name="pitch_rest_us" color="#9467bd"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="Yaw control" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="4" sizes="0.2500;0.2500;0.2500;0.2500">
+     <DockArea name="yaw">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="yaw" color="#1f77b4"/>
+      </plot>
+     </DockArea>
+     <DockArea name="yaw_stick_dps, yaw_hold_dps, sp_z">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="yaw_stick_dps" color="#1f77b4"/>
+       <curve name="yaw_hold_dps" color="#d62728"/>
+       <curve name="sp_z" color="#1ac938"/>
+      </plot>
+     </DockArea>
+     <DockArea name="sp_z, rate_z">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="sp_z" color="#1f77b4"/>
+       <curve name="rate_z" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="yaw_p_us, int_y_us, yaw_bias_us, tq_y_us, yaw_rest_us">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="yaw_p_us" color="#1f77b4"/>
+       <curve name="int_y_us" color="#d62728"/>
+       <curve name="yaw_bias_us" color="#1ac938"/>
+       <curve name="tq_y_us" color="#ff7f0e"/>
+       <curve name="yaw_rest_us" color="#9467bd"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
   <Tab tab_name="Remote" containers="1">
    <Container>
     <DockSplitter orientation="-" count="4" sizes="0.2500;0.2500;0.2500;0.2500">

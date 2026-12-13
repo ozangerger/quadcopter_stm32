@@ -46,6 +46,16 @@ assert "tilted too far" in info(files[1]) and "lost: 0." not in info(files[1]), 
 assert len(rows(files[1])[1]) > 500 and len(rows(files[2])[1]) == 250, len(rows(files[2])[1])
 assert "card write failed" in info(files[3]) and 450 <= len(rows(files[3])[1]) <= 500, len(rows(files[3])[1])
 assert "power lost" in info(files[4]) and 700 <= len(rows(files[4])[1]) <= 750, len(rows(files[4])[1])
+# Every sample of both IMUs, four to a record.
+imu = [l.rstrip().split(",") for l in open("out/imu/flight_01.csv") if not l.startswith("#")]
+head, imu = imu[0], imu[1:]
+assert len(imu) == 4 * 3100 and head[:7] == ["ms", "t1_us", "t2_us", "ok1", "ok2", "new1", "new2"], (len(imu), head)
+r = dict(zip(head, map(float, imu[0])))
+assert (r["g1x"], r["g1y"], r["a1x"], r["a1z"]) == (9.9, -20.2, 1.0, -1.0), r
+assert (r["g2x"], r["g2y"], r["a2y"], r["a2z"], r["temp2_c"]) == (-11.0, 18.0, 1.0, -2.0, 34.75), r
+assert all(int(b[0]) - int(a[0]) == 1 for a, b in zip(imu, imu[1:]))          # no sample missing or twice
+assert all((int(x[2]) - int(x[1])) % 65536 == 40 for x in imu)
+assert 100 <= sum(x[6] == "0" for x in imu) <= 130, sum(x[6] == "0" for x in imu)
 # What came over USB against the files on the card.
 import importlib.util, io, os, sys
 spec = importlib.util.spec_from_file_location("sdpull", os.environ["ROOT"] + "/scripts/sdpull.py")

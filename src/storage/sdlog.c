@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define RING_RECS     256u                              // 32 KB, about 1 s of card stall
+#define RING_RECS     256u                              // 64 KB, about 1 s of card stall
 #define PER_SECTOR    (512u / SDLOG_REC_BYTES)
 #define RING_SECTORS  (RING_RECS / PER_SECTOR)
 #define CHUNK_SECTORS 8u                                // written when this much is waiting
@@ -28,6 +28,7 @@ static bool active, ending;              // armed; disarmed with data or the fil
 static uint32_t session, seq, arm_ms, stop_ms, dropped;
 static float gsum[3], asum[3];
 static unsigned nsum;
+static sdlog_ticks_t ticks;
 static char status[96] = "not started";
 
 const char *sdlog_status(void) { return status; }
@@ -211,9 +212,17 @@ void sdlog_event(const baro_event_t *e, uint32_t step_ms)
     if (r) r->baro = *e;
 }
 
-bool sdlog_accumulate(const float gyro_dps[3], const float accel_g[3])
+bool sdlog_accumulate(const float gyro_dps[3], const float accel_g[3], const sdlog_tick_t *tick)
 {
     if (!active || !ready) return false;
+    if (nsum < SDLOG_DIV) {
+        for (int i = 0; i < 2; i++) {
+            ticks.imu[nsum][i] = tick->imu[i];
+            ticks.t_us[nsum][i] = tick->t_us[i];
+            ticks.temp[i] = tick->temp[i];
+        }
+        ticks.flags[nsum] = tick->flags;
+    }
     for (int i = 0; i < 3; i++) { gsum[i] += gyro_dps[i]; asum[i] += accel_g[i]; }
     return ++nsum >= SDLOG_DIV;
 }
@@ -231,6 +240,7 @@ void sdlog_push(const fl_sample_t *s, const sdlog_extra_t *x, uint32_t now_ms)
     if (r) {
         r->data.s = *s;
         r->data.x = *x;
+        r->data.ticks = ticks;
         for (int i = 0; i < 3; i++) {
             r->data.gyro[i] = i16(gsum[i] * 10 / nsum);
             r->data.acc[i]  = i16(asum[i] * 1000 / nsum);

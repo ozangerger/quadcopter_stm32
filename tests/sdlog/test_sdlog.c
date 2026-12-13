@@ -112,7 +112,11 @@ static void run_ms(int ms, bool armed, int *count, bool also_ram)
         sdlog_poll(now_ms);
         if (armed) {
             float g[3] = { 10, 20, -30 }, a[3] = { 0.1f, -0.2f, -1.0f };
-            if (sdlog_accumulate(g, a)) {
+            sdlog_tick_t k = { .imu = { { { 164, -328, 16 }, { 2048, -1024, -2048 } },
+                                        { { -164, 328, -16 }, { 1024, 2048, -4096 } } },
+                               .t_us = { (uint16_t)(now_ms * 1000u), (uint16_t)(now_ms * 1000u + 40u) },
+                               .flags = now_ms % 100 ? 0x0F : 0x07, .temp = { 3150, 3475 } };
+            if (sdlog_accumulate(g, a, &k)) {
                 fl_sample_t s;
                 sample((*count)++, &s, also_ram);
                 sdlog_extra_t x = { .rc = { 1501, 1502, 1003, 1504, 2000, 1000, 1700, 1508, 1509, 1510 },
@@ -125,7 +129,8 @@ static void run_ms(int ms, bool armed, int *count, bool also_ram)
     }
 }
 
-static const sdlog_info_t info = { SDLOG_DIV, { 0.035f, 0.035f, 0.2f }, { 0.04f, 0.04f, 0.05f }, { 0, 0, 0 }, 3, 0.25f, -0.5f };
+static const sdlog_info_t info = { SDLOG_DIV, { 0.035f, 0.035f, 0.2f }, { 0.04f, 0.04f, 0.05f }, { 0, 0, 0 }, 3, 0.25f, -0.5f,
+                                   { { 0.1f, 0.2f, 0.3f }, { 1.0f, 2.0f, 3.0f } } };
 
 int main(int argc, char **argv)
 {

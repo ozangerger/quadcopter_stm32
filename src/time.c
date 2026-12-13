@@ -3,9 +3,20 @@
 #include "drivers/motors.h"
 
 static volatile uint32_t ms_ticks;
+// Microseconds up to cycle count cyc_base. CYCCNT alone wraps every 10.7 s, which would
+// break differences of micros() taken across the wrap.
+static uint32_t us_base, cyc_base;
+
+#define CYC_PER_US (SYSCLK_HZ / 1000000)
 
 void SysTick_Handler(void)
 {
+    uint32_t pm = __get_PRIMASK();
+    __disable_irq();
+    uint32_t us = (DWT->CYCCNT - cyc_base) / CYC_PER_US;
+    us_base += us;
+    cyc_base += us * CYC_PER_US;
+    __set_PRIMASK(pm);
     ms_ticks++;
     motors_guard_tick();
 }
@@ -28,7 +39,11 @@ uint32_t millis(void)
 
 uint32_t micros(void)
 {
-    return DWT->CYCCNT / (SYSCLK_HZ / 1000000);
+    uint32_t pm = __get_PRIMASK();
+    __disable_irq();
+    uint32_t us = us_base + (DWT->CYCCNT - cyc_base) / CYC_PER_US;
+    __set_PRIMASK(pm);
+    return us;
 }
 
 void delay_us(uint32_t us)

@@ -253,8 +253,8 @@ uncompensated one, so it follows the thrust, not the voltage.
 
 ## Attitude estimation
 
-- Mahony complementary filter on a quaternion, 1 kHz, on IMU1. IMU2 runs its own
-  copy for the flight log only.
+- Mahony complementary filter on a quaternion, 1 kHz, fed with both IMUs
+  averaged (below). IMU2 alone also runs its own copy for the flight log.
 - Gyro integrated after bias removal (see calibration.md) and the notch filters.
 - The accelerometer (15 Hz 2nd-order low-pass) corrects roll/pitch drift. Gain
   1.0 on the ground and 0.1 from a 1300 µs throttle request, because in flight
@@ -262,6 +262,38 @@ uncompensated one, so it follows the thrust, not the voltage.
 - The correction is ignored when the filtered |accel| is outside 1 g ± 0.25 g.
 - No magnetometer: the heading is relative and drifts slowly (see heading hold).
 - Level trim from calibration is applied to the output angles.
+
+### Two IMUs and fallback
+
+`src/estimation/imu_fusion.c`, PC test `tests/imufusion/run.sh`.
+
+- IMU2 is turned into IMU1's axes by a fixed rotation (about -0.76, -0.17,
+  -0.09 deg around x, y, z: how the two are soldered, measured in flight 41).
+- Each has its own gyro bias removed. Gyro and accelerometer are then averaged;
+  the controller, attitude filter, altitude hold and logs all use that.
+- A faulty IMU is left out and the other carries on alone, whichever it is.
+  A doubtful sample is skipped at once; it becomes a fault after:
+
+| Fault | Detected by | Latched after |
+|---|---|---|
+| not answering | SPI transfer fails | 5 ms |
+| invalid data | a value of -32768, or all zeros / all ones | 20 ms |
+| frozen | the same 12 bytes | 50 ms |
+| no new samples | data-ready flag not set | 20 ms |
+
+- A faulty IMU stays out while armed. Disarmed, it comes back after 1 s of good data.
+- If both answer normally but differ (gyro by over 20 deg/s for 200 ms, or
+  accelerometer by over 0.5 g for 500 ms; flight 41 peaked at 11 deg/s and
+  0.29 g), one is dropped. Two sensors cannot outvote each other, so this is a
+  judgement: on the ground the one reading about zero is kept; for the
+  accelerometer the one nearer 1 g; otherwise the less noisy one, and if that
+  does not decide it, IMU1.
+- Arming: allowed with one IMU faulty or missing (the blue LED blinks at 10 Hz,
+  the console says which), refused while the two disagree. With no usable IMU
+  there is no estimate; armed, the quad disarms after 20 ms.
+- Falling back from two IMUs to one shifts the accelerometer by half the
+  difference between them (about 0.35 deg of roll on this board); the accel
+  correction takes that in over several seconds.
 
 ## Timing
 
