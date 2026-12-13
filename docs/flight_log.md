@@ -45,9 +45,11 @@ log instead.
 
 ## Raw capture for the vibration FFT (`g`)
 
-While armed with the throttle stick up, the last 8192 samples at 1 kHz (8.2 s)
-of gyro (bias removed, unfiltered), accelerometer and throttle are kept in
-RAM. After disarm press `g`: lines `R,i,gx_dps,gy_dps,gz_dps,ax_mg,ay_mg,az_mg,thr_us`.
+While armed with the throttle stick up, the last 2048 samples at 1 kHz (2 s,
+so mostly the landing) of gyro (bias removed, unfiltered), accelerometer and
+throttle are kept in RAM. After disarm press `g`: lines
+`R,i,gx_dps,gy_dps,gz_dps,ax_mg,ay_mg,az_mg,thr_us,gyf_dps` (the last is the
+filtered pitch gyro).
 Take an FFT per throttle band to see where the motor and frame vibration sits,
 then set a throttle-tracking notch. Same lifetime rules as the flight log
 (`l`): RAM only, cleared at the next arm.

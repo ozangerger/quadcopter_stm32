@@ -6,6 +6,7 @@
 
 #define NOTCH_N 3                 // 1x, 2x, 3x f1
 #define NOTCH_Q 3.0f
+#define NOTCH_RES_HZ 62.0f        // fixed, roll and pitch: a resonance that does not follow the throttle
 
 typedef struct {
     float b0, b1, b2, a1, a2;     // shared by the three gyro axes

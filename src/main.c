@@ -95,6 +95,7 @@ static void acc_lpf_apply(int imu, const float in[3], float out[3])
 #define ATT_KP_FLIGHT    0.1f
 #define ATT_KP_FLIGHT_US 1300.0f
 static notch_t gnotch[NOTCH_N], gnotch2[NOTCH_N];
+static notch_t gres;                      // fixed resonance notch, IMU1 roll and pitch
 static uint32_t gnotch_ms;
 
 // Raw 1 kHz capture state, set by controller_step (armed with the throttle stick up).
@@ -1016,6 +1017,8 @@ int main(void)
                         gn[a] = g[a];
                         for (int h = 0; h < NOTCH_N; h++) gn[a] = notch_apply(&gnotch[h], a, gn[a]);
                     }
+                    if (gres.f == 0.0f) notch_set(&gres, NOTCH_RES_HZ, 1000.0f);
+                    for (int a = 0; a < 2; a++) gn[a] = notch_apply(&gres, a, gn[a]);
                     att.kp = raw_thr_us >= ATT_KP_FLIGHT_US ? ATT_KP_FLIGHT : ATT_KP;
                     acc_lpf_apply(0, s.accel_g, af);
                     attitude_update(&att, gn, af, 0.001f);

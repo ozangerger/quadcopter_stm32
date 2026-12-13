@@ -130,7 +130,7 @@ constants at the top of `src/controller.c`.
 | Angle feedforward             | 0.6                            |
 | Roll/pitch rate P             | 0.035                          |
 | Roll/pitch rate I             | 0.04                           |
-| Roll/pitch rate D             | 0                              |
+| Roll/pitch rate D             | 0.00025                        |
 | Yaw rate P                    | 0.2                            |
 | Yaw rate I                    | 0.05                           |
 | Yaw rate D                    | 0                              |
@@ -138,8 +138,11 @@ constants at the top of `src/controller.c`.
 | Yaw I limit                   | ±0.10 (100 µs)                 |
 | Yaw output limit (before the yaw bias) | ±0.2 (keeps yaw from starving roll/pitch) |
 
-Why these values: roll/pitch D is off because it amplified a 40 Hz pitch
-vibration. Yaw P went from 0.1 to 0.2 against a steady drift of about −24 °/s.
+Why these values: roll/pitch D was off after it amplified a 40 Hz pitch
+vibration. It is back at a small 0.00025, which the model under "Motor lag"
+predicts adds a little phase margin; if the motors run warm or buzz, set it to
+0. 0.0005 (flight 33) flew fine but put 9–13 µs rms of noise above 20 Hz on the
+motor commands, against 3 µs without D. Yaw P went from 0.1 to 0.2 against a steady drift of about −24 °/s.
 The roll/pitch I limit covers a centre of gravity about 1.5 cm toward the
 rear-right. The model estimate for roll/pitch P was ~0.02 (a ~10 rad/s loop with
 this motor lag). Rig tuning raises P until it just starts to oscillate, backs
@@ -147,6 +150,31 @@ off, then adds D, then I; gains changed on the rig last until reboot.
 
 Yaw needs a higher gain because yaw torque comes only from prop drag: about
 3 rad/s² per 0.1 output, against ~55 rad/s² for roll.
+
+## Motor lag
+
+Fitted to flight data (flights 23, 24 and 30, hover, roll and pitch), for
+tuning offline with [`scripts/tune_attitude.py`](../scripts/tune_attitude.py):
+
+    d(body rate)/dt [rad/s²] = K × motor differential [µs], Td later
+    K = 0.27        Td = 48 ms
+
+The motor differential is (−M1−M2+M3+M4)/4 for roll and (M1−M2−M3+M4)/4 for
+pitch. Td is motor lag and dead time together. K is about half the estimate in
+the table above.
+
+How far to trust it:
+
+- The fit uses only the response to stick inputs, because the loop feeds gyro
+  disturbances back into the motors and biases a direct fit. Roll: the model
+  explains 98% of the stick-driven part. Pitch: the sticks moved it too little
+  for a good fit (11%, K 0.28, 36 ms), so the roll figures are used for both.
+- Fed with the stick inputs alone, the model and controller explain 64–85% of
+  the flown roll rate and 50–62% of pitch (0.3–5 Hz).
+- The script's copy of the controller reproduces the logged motor commands
+  (correlation 0.94–1.00).
+- Its gain comparisons replay the disturbances of past flights and assume they
+  do not change with the gains. They are predictions until flown.
 
 ## Control structure
 
@@ -225,6 +253,10 @@ uncompensated one, so it follows the thrust, not the voltage.
   frequency follows the throttle request: f1 = −121.2 + 0.1331 × µs (Hz), limited
   to 30–110 Hz and updated every 10 ms. Fitted from the raw capture of flight 10.
   The attitude filter uses the gyro at this point.
+- Gyro, roll and pitch: one more notch, fixed at 62 Hz (Q = 3). A pitch
+  vibration stays near 62–64 Hz whatever the throttle (1 kHz captures of
+  flights 10 and 11, SD and RAM logs up to flight 33), likely a frame
+  resonance. The attitude filter gets this too.
 - Gyro, then, for the rate loop only: 2nd-order low-pass at 50 Hz (was 80 Hz until
   flight 18).
 - D term: first-order low-pass at 50 Hz.

@@ -47,7 +47,7 @@ static const float I_LIMIT[3] = { 0.05f, 0.05f, 0.10f };
 static const ctrl_gains_t FIRST_GAINS = {
     .kp = { 0.035f,  0.035f,  0.2f  },   // roll/pitch near the design value, retune after the S1-S4 wiring fix
     .ki = { 0.04f,   0.04f,   0.05f },
-    .kd = { 0.0f,    0.0f,    0.0f  },   // roll/pitch D off: it amplified a 40 Hz pitch vibration
+    .kd = { 0.00025f, 0.00025f, 0.0f },  // small roll/pitch D: phase margin (docs/control.md, "Motor lag")
     .angle_p = 3.0f,
 };
 
