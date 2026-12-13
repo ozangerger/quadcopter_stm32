@@ -2,7 +2,8 @@
 
 Decisions for frame layout, mixing, estimation and the control loops. Hardware
 and pins are in [hardware.md](hardware.md), calibration in
-[calibration.md](calibration.md).
+[calibration.md](calibration.md). Block diagram with all signals and units:
+[controller_block_diagram.svg](controller_block_diagram.svg).
 
 ## Frame layout: X
 
@@ -44,8 +45,9 @@ twists the frame CW (yaw +).
 | M3    | rear-left   | CCW  | 1 | +1 | −1 | +1 |
 | M4    | front-left  | CW   | 1 | +1 | +1 | −1 |
 
-Output pads S1–S4 map to M1–M4 through a table in the firmware. It is filled in
-from the USB motor test, so the ESC wiring does not have to change.
+Output pads S1–S4 drive M1–M4 directly; there is no mapping table in the firmware,
+so the ESC signal leads have to match (they were found mirrored and swapped on
+2026-12-12).
 
 Saturation: if any motor would go above the per-motor ceiling (1700 µs,
 `CTRL_MOTOR_MAX`) or below idle, throttle is shifted (and if needed R/P/Y
@@ -63,8 +65,10 @@ step when its next increment would push further into a saturated output, and it 
 unwind. Saturated means a motor the mixer holds at the ceiling or at idle (the motor with the
 largest or smallest correction when the collective cannot be kept, or both ends when the
 corrections are scaled), or the yaw torque limited by the per-motor cap or by `YAW_LIMIT`.
-Each integrator also stays within its own limit, is off below 1390 µs and above 20° tilt, and
-is zeroed on the ground.
+Each integrator also stays within its own limit. It only runs while armed, with the throttle
+request (after battery compensation) at 1390 µs or more and roll and pitch each within 20°;
+otherwise it is reset to zero. In rig mode it runs from 1200 µs without the tilt condition, and
+not at all with the rod along an arm.
 
 Yaw limit near the cap: the yaw torque (bias included) is kept 20 µs under the per-motor
 cap after the roll and pitch corrections, so a clockwise turn cannot push M1 and M3 into
@@ -109,29 +113,37 @@ The motors and props are large and SimonK updates at 400 Hz, so motor response
 is slow (roughly 50–80 ms). That limits how fast the rate loop can be tuned:
 expect a much softer tune than on a small racing quad.
 
-### Limits and first gains
+### Limits and gains
 
-Units: rate-loop output is the per-motor command change in [−1, 1] (full range
-= 1000 µs), rates in rad/s, angles in rad.
+Units: rate-loop output is the per-motor command change on a scale where 1.0 =
+1000 µs, rates in rad/s, angles in rad. So rate P is in output per rad/s, I in
+output per rad, D in output per rad/s². The defaults are `FIRST_GAINS` and the
+constants at the top of `src/controller.c`.
 
-| Item                          | Start value                    |
+| Item                          | Value                          |
 |-------------------------------|--------------------------------|
+| Stick dead band               | ±8 µs around 1500 µs           |
 | Max angle (angle mode)        | 30°                            |
 | Max roll/pitch rate setpoint  | 150 °/s                        |
 | Max yaw rate setpoint         | 90 °/s                         |
 | Angle loop P                  | 3 (rad/s per rad)              |
-| Roll/pitch rate P             | 0.01                           |
-| Roll/pitch rate I             | 0.005                          |
-| Roll/pitch rate D             | 0.0005                         |
-| Yaw rate P                    | 0.1                            |
+| Angle feedforward             | 0.6                            |
+| Roll/pitch rate P             | 0.035                          |
+| Roll/pitch rate I             | 0.04                           |
+| Roll/pitch rate D             | 0                              |
+| Yaw rate P                    | 0.2                            |
 | Yaw rate I                    | 0.05                           |
 | Yaw rate D                    | 0                              |
-| Rate I limit                  | ±0.1                           |
-| Yaw output limit              | ±0.2 (keeps yaw from starving roll/pitch) |
+| Roll/pitch I limit            | ±0.05 (50 µs)                  |
+| Yaw I limit                   | ±0.10 (100 µs)                 |
+| Yaw output limit (before the yaw bias) | ±0.2 (keeps yaw from starving roll/pitch) |
 
-The roll/pitch P is about half of the model estimate (~0.02 for a ~10 rad/s
-loop with this motor lag). Tuning on the rig raises P until it just starts to
-oscillate, backs off, then adds D, then I.
+Why these values: roll/pitch D is off because it amplified a 40 Hz pitch
+vibration. Yaw P went from 0.1 to 0.2 against a steady drift of about −24 °/s.
+The roll/pitch I limit covers a centre of gravity about 1.5 cm toward the
+rear-right. The model estimate for roll/pitch P was ~0.02 (a ~10 rad/s loop with
+this motor lag). Rig tuning raises P until it just starts to oscillate, backs
+off, then adds D, then I; gains changed on the rig last until reboot.
 
 Yaw needs a higher gain because yaw torque comes only from prop drag: about
 3 rad/s² per 0.1 output, against ~55 rad/s² for roll.
@@ -139,35 +151,42 @@ Yaw needs a higher gain because yaw torque comes only from prop drag: about
 ## Control structure
 
 ```
-sticks ─> angle loop ─> rate setpoint ─> rate PID ─> mixer ─> S1–S4
-              ▲                             ▲
-       attitude estimate              filtered gyro
+sticks ─> angle loop ─> rate setpoint ─> rate PID ─> yaw bias/limit ─> mixer ─> S1–S4
+              ▲                             ▲                            ▲
+       attitude estimate              filtered gyro                  throttle
+                                                                         ▲
+                              CH3 ─> curve ─> altitude hold ─> battery compensation
 ```
 
 ### Rate loop (inner, 1 kHz)
 
-- PID per axis on body rates.
-- D computed on the measured gyro rate, not the error (no setpoint kick).
-- I is clamped, and held at zero while throttle is low / not airborne.
-- Output normalised to [−1, 1] before the mixer.
+- PID per axis on body rates, from the notch-filtered and low-passed gyro.
+- D computed on the measured gyro rate, not the error (no setpoint kick), with a
+  first-order 50 Hz low-pass. All D gains are zero at present.
+- I is clamped, and reset to zero while throttle is low / not airborne.
+- Only the yaw output is clamped (±0.2); roll and pitch are limited by the mixer.
 
-### Angle loop (outer, 1 kHz)
+### Angle loop (outer, 1 kHz, roll and pitch)
 
-- P controller: angle error → rate setpoint, with a rate limit.
-- Roll/pitch sticks set target angle, max 30° to start.
+- P controller on the angle error, plus feedforward: 0.6 × the rate of change of
+  the angle setpoint (10 Hz low-pass), so a stick move does not have to wait for
+  an angle error to build up. The sum is limited to ±150 °/s.
+- Roll/pitch sticks set the target angle, max 30°.
 - Yaw stick always sets a yaw rate (no heading hold).
 
 ### Modes
 
-- **Angle (self-level)**: first flights.
-- **Acro (rate)**: later. Sticks set the rate loop setpoint directly.
+- **Angle (self-level)**: the only attitude mode.
+- **Altitude hold**: a switch on CH7, on top of angle mode (see below).
+- **Acro (rate)**: not implemented. Sticks would set the rate loop setpoint directly.
 
 ### Throttle
 
 From CH3 through a two-slope curve: armed idle (1150 µs) at the bottom of the
 stick, 1460 µs at 55% of the travel, and 1590 µs at full stick (a reference at 11.1 V; the battery compensation scales it).
 The upper slope (about 29 µs per 100 µs of stick) keeps hover corrections
-small. Altitude hold (baro) is a later addition.
+small. With altitude hold on, the hold adds its correction to this value, and
+the battery compensation is applied to the sum.
 
 Battery compensation: the throttle above idle is multiplied by `(11.1 V / V)^1.6`
 (limited to 0.75–1.25, voltage filtered over 2 s while armed), so the hover stays at the
@@ -178,10 +197,13 @@ uncompensated one, so it follows the thrust, not the voltage.
 
 ## Attitude estimation
 
-- Mahony complementary filter on a quaternion, 1 kHz.
-- Gyro integrated after bias removal (see calibration.md).
-- Accel corrects roll/pitch drift. The correction is ignored when
-  |accel| is outside 1 g ± 0.15 g.
+- Mahony complementary filter on a quaternion, 1 kHz, on IMU1. IMU2 runs its own
+  copy for the flight log only.
+- Gyro integrated after bias removal (see calibration.md) and the notch filters.
+- The accelerometer (15 Hz 2nd-order low-pass) corrects roll/pitch drift. Gain
+  1.0 on the ground and 0.1 from a 1300 µs throttle request, because in flight
+  the accelerometer cannot see a real tilt well.
+- The correction is ignored when the filtered |accel| is outside 1 g ± 0.25 g.
 - No magnetometer: yaw drifts slowly, which is fine with rate-controlled yaw.
 - Level trim from calibration is applied to the output angles.
 
@@ -189,85 +211,86 @@ uncompensated one, so it follows the thrust, not the voltage.
 
 | Task                                    | Rate       |
 |-----------------------------------------|------------|
-| IMU read (timer-triggered SPI + DMA)    | 1 kHz      |
+| IMU read (polled SPI on the 1 ms tick)  | 1 kHz      |
 | Estimator, angle loop, rate PID, mixer  | 1 kHz      |
 | Motor PWM update                        | 400 Hz     |
 | iBUS frames                             | ~143 Hz    |
 | Battery voltage                         | 50 Hz      |
+| Flight log sample                       | 50 Hz      |
+| Barometer pressure                      | 32 Hz      |
 
-## Filtering (starting values)
+## Filtering
 
-- Gyro: 2nd-order low-pass, ~50 Hz (was 80 Hz until flight 18). 10" props hover around 5–6k rpm, so the
-  main vibration is near 90–100 Hz.
-- D term: low-pass ~50 Hz.
-- Notch filters only if logs show a clear vibration peak.
-- Logs go to the microSD card for tuning.
+- Gyro, first: three notch filters at f1, 2·f1 and 3·f1 (Q = 3), where the motor
+  frequency follows the throttle request: f1 = −121.2 + 0.1331 × µs (Hz), limited
+  to 30–110 Hz and updated every 10 ms. Fitted from the raw capture of flight 10.
+  The attitude filter uses the gyro at this point.
+- Gyro, then, for the rate loop only: 2nd-order low-pass at 50 Hz (was 80 Hz until
+  flight 18).
+- D term: first-order low-pass at 50 Hz.
+- Accelerometer: 15 Hz 2nd-order low-pass for the attitude filter.
+- Logs are kept in RAM ([flight_log.md](flight_log.md)); writing them to the
+  microSD card is not done yet ([handoff.md](handoff.md)).
 
 ## Safety
 
-| Condition                                      | Action                         |
-|------------------------------------------------|--------------------------------|
-| Arm: SwA on + throttle low + calibrated + link OK + tilt < 25° + VBAT > 10.5 V | arm |
-| SwA off                                        | disarm                         |
-| Tilt > 70° for 0.5 s                           | disarm (crash)                 |
-| No iBUS frame for 100 ms, on test rig          | motors to 1000 µs              |
-| No iBUS frame for 100 ms, in flight            | level, slow descent, then disarm |
-| VBAT < 3.5 V/cell (10.5 V)                     | warning (LED/buzzer)           |
-| VBAT < 3.3 V/cell (9.9 V)                      | land                           |
-
-### Implemented so far (bench stage, props off)
-
 `src/arming.c` (arming and limits) and `src/controller.c` (stabiliser).
 
-- SwA (CH5) up = disarmed. Moving it down arms, if the radio link is OK, the
-  throttle is low, the gyro is calibrated, tilt is under 25° and no motor test
-  or ESC calibration is running. After a refusal, a disarm or a link loss, SwA
-  has to go up again first.
-- Armed: stick at the bottom (≤ 1050) = motors stopped, whatever the controller
-  asks. Above that the controller drives M1–M4 (= S1–S4): average 1150–1590 µs
-  from the stick (reference at 11.1 V), each motor limited to 1150–1700 µs (limits raised
-  from 1400/1500 on 2026-12-12 so the quad can lift, and from 1550/1650 after flight 25, when
-  the hover reached the old ceiling and the quad could not climb).
-- Tilt past 45° for 0.1 s disarms, as does rolling or pitching faster than
-  250°/s, or 20 ms without gyro data. These are bench limits.
-- A hardware watchdog (1 s) starts at the first arm and resets the board if the
-  firmware freezes. `DFU!` then resets first, because only a reset stops it.
-- SwA up or link loss disarms at once. If the main loop stalls for 100 ms the
-  outputs drop to 1000 µs and the board disarms.
+| Condition                                      | Action                         |
+|------------------------------------------------|--------------------------------|
+| SwA (CH5) moved from up to down, with link OK, throttle stick ≤ 1050, gyro calibrated, roll and pitch within 25°, no calibration or motor test running, VBAT ≥ 10.5 V | arm |
+| SwA up                                         | disarm                         |
+| No iBUS frame for 100 ms, or throttle channel below 950 µs (receiver failsafe) | disarm |
+| Tilt past 45° for 0.1 s                        | disarm                         |
+| Roll or pitch rate above 250 °/s               | disarm                         |
+| No controller step for 20 ms (gyro data lost)  | disarm                         |
+| Main loop stalled for 100 ms                   | outputs to 1000 µs, disarm     |
+| Firmware frozen for 1 s                        | hardware watchdog resets       |
+| Armed, throttle stick ≤ 1050                   | outputs 1000 µs, stays armed   |
+| VBAT < 3.5 V/cell (10.5 V) for 2 s             | red LED blinks slowly          |
+| VBAT < 3.3 V/cell (9.9 V) for 2 s              | red LED blinks quickly         |
+
+- After a refusal, a disarm or a link loss, SwA has to go up again first.
+- Armed with the stick up, the controller drives M1–M4 (= S1–S4): average
+  1150–1590 µs from the stick (reference at 11.1 V), each motor limited to
+  1150–1700 µs (limits raised from 1400/1500 on 2026-12-12 so the quad can lift,
+  and from 1550/1650 after flight 25, when the hover reached the old ceiling and
+  the quad could not climb).
+- The low-battery warning stays until disarmed. It never disarms or cuts
+  throttle. With no battery reading, arming is allowed only with a USB console
+  (bench). `ESCCAL!` is refused while a battery is detected. Console key `v` shows
+  the voltage. Calibrated and checked 2026-12-12: matches a multimeter at 11.9 V,
+  reads 0 V unplugged.
+- The watchdog starts at the first arm. `DFU!` then resets first, because only a
+  reset stops it.
 - Disarmed, the outputs send 1000 µs from boot so the ESCs can arm.
 - Blue LED blinks fast while armed.
-- Bench tested 2026-12-12, props off, all four motors: arm, throttle, disarm,
-  refusal with high throttle and link-loss disarm. The receiver takes about 3 s
-  to report a switched-off transmitter, so SwA is the way to stop.
-- Controller-driven outputs checked 2026-12-12, battery out: motor commands,
-  stick-low override, tilt disarm (0.5 s past 70°) and `DFU!` flashing with the
-  watchdog running.
-- Same day, battery in, props off: all four motors run from the controller.
-- Battery (`src/battery.c`, sense on PC0): no arming below 10.5 V. Below 10.5 V
-  for 2 s the red LED blinks slowly, below 9.9 V quickly; the warning stays
-  until disarmed. It never disarms or cuts throttle. With no battery reading,
-  arming is allowed only with a USB console (bench). `ESCCAL!` is refused while
-  a battery is detected. Console key `v` shows the voltage. Calibrated and
-  checked 2026-12-12: matches a multimeter at 11.9 V, reads 0 V unplugged.
-- Rig mode (`RIG!`, [rig_test.md](rig_test.md)): one axis driven, integrator
-  on, gains adjustable, run log, tighter tilt and rate cut-offs.
-- Not yet: rate integrator in flight (off until airborne can be detected), a
-  buzzer.
+- The receiver takes about 3 s to report a switched-off transmitter, so SwA is
+  the way to stop.
+- Rig mode (`RIG!`, [rig_test.md](rig_test.md)): one axis driven (or roll and
+  pitch with the rod along an arm), gains adjustable, run log. Same tilt and rate
+  cut-offs as in flight.
+- Console key `m` shows each motor's difference from the average, armed or not.
+  A 20° tilt asks for about 35 µs per motor from the P terms.
 
-Console key `m` shows each motor's difference from the average, armed or not.
-With the first gains the corrections are small (about 10 µs for a 20° tilt),
-so expect to raise them on the rig.
+### Bench checks (2026-12-12, props off)
 
-Preview check 2026-12-12, battery out: tilt right and nose down, roll, pitch and
-yaw sticks, and turning the frame by hand all raised the expected motors
-(bring-up step 2 passed). With the throttle at zero the mixer still lifts the
-average to make room for a correction (about 1260 µs at full yaw stick), which is
-why stick at the bottom overrides the controller.
+- All four motors: arm, throttle, disarm, refusal with high throttle and
+  link-loss disarm.
+- Controller-driven outputs, battery out: motor commands, stick-low override,
+  tilt disarm (the limit then was 70° for 0.5 s) and `DFU!` flashing with the
+  watchdog running. Same day, battery in: all four motors ran from the controller.
+- Preview check, battery out: tilt right and nose down, roll, pitch and yaw
+  sticks, and turning the frame by hand all raised the expected motors (bring-up
+  step 2 passed). With the throttle at zero the mixer still lifts the average to
+  make room for a correction (about 1260 µs at full yaw stick, with the gains of
+  that day), which is why stick at the bottom overrides the controller.
 
 ## Bring-up order
 
-1. Props off, USB motor test: spin each output alone, record position and
-   direction, fill the S→M table. Reverse a motor by swapping two motor wires.
+1. Props off, USB motor test: spin each output alone and record position and
+   direction. S1–S4 must be M1–M4: swap ESC signal leads if not. Reverse a motor
+   by swapping two motor wires.
 2. Props off, battery out: tilt by hand and watch the motor commands on the
    console in angle mode. The controller pushes back against the tilt:
    - right side down → right motors M1 and M2 rise;
@@ -283,6 +306,10 @@ why stick at the bottom overrides the controller.
 
 - Real all-up weight and motor model, to check the estimates above.
 - Final gains: from the single-axis rig and logs.
+- Link-loss failsafe: the plan was to level, descend slowly and then disarm. Now
+  it disarms at once, also in flight.
+- Low-battery landing below 9.9 V: now only the LED warning.
+- Buzzer (none fitted).
 
 ## Altitude hold (barometer + accelerometer)
 
@@ -296,7 +323,7 @@ on the bench), which is why it is blended and not used directly.
 
 Hold (switch on CH7 above 1700 us, `ALT_SW_CH` in main.c; SwC/CH6 stays the calibration switch):
 - It only engages above 0.80 m (baro unreliable near the ground: ground effect, spin-up pressure spikes) and gives
-  up below 0.45 m; the target never goes below 0.75 m. After giving up, the switch has to go off before it engages again.
+  up below 0.45 m; the target stays between 0.75 m and 6 m. After giving up, the switch has to go off before it engages again.
 - At engage: target = height + 0.8 s of climb, and the stick position at that moment is the centre. The stick then
   commands a climb rate (dead band +-80 us, full rate at +-280 us: +1.0 m/s up, -0.8 m/s down); with it centred the
   height is held.
