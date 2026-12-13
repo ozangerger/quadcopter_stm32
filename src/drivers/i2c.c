@@ -14,9 +14,32 @@ static struct {
     uint32_t t0;
 } x;
 
+// A reset in the middle of a transfer can leave a device holding SDA low. Clock SCL up to 9 times
+// until it lets go, then give a STOP (SDA low to high while SCL is high).
+static void bus_recover(void)
+{
+    GPIOB->OTYPER |= (1u << 10) | (1u << 11);
+    GPIOB->PUPDR  |= (1u << 20) | (1u << 22);
+    gpio_write(GPIOB, 10, true);
+    gpio_write(GPIOB, 11, true);
+    gpio_config(GPIOB, 10, GPIO_OUT, 0, GPIO_SPEED_LOW);
+    gpio_config(GPIOB, 11, GPIO_OUT, 0, GPIO_SPEED_LOW);
+    GPIOB->OTYPER |= (1u << 10) | (1u << 11);
+    GPIOB->PUPDR  |= (1u << 20) | (1u << 22);
+    delay_us(10);
+    for (int i = 0; i < 9 && !(GPIOB->IDR & (1u << 11)); i++) {
+        gpio_write(GPIOB, 10, false); delay_us(10);
+        gpio_write(GPIOB, 10, true);  delay_us(10);
+    }
+    gpio_write(GPIOB, 11, false); delay_us(10);
+    gpio_write(GPIOB, 10, true);  delay_us(10);
+    gpio_write(GPIOB, 11, true);  delay_us(10);
+}
+
 void i2c_init(void)
 {
     RCC->APB1LENR |= RCC_APB1LENR_I2C2EN;
+    bus_recover();
     // Open drain with the internal pull-up as a help (the board has its own pull-ups).
     gpio_config(GPIOB, 10, GPIO_AF, 4, GPIO_SPEED_MED);
     gpio_config(GPIOB, 11, GPIO_AF, 4, GPIO_SPEED_MED);

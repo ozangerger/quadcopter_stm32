@@ -33,11 +33,13 @@
 #include "drivers/motors.h"
 #include "drivers/vbat.h"
 #include "drivers/baro.h"
+#include "drivers/sdmmc.h"
 #include "fault.h"
 #include "rig.h"
 #include "flightlog.h"
 #include "estimation/lpf2.h"
 #include "estimation/notch.h"
+#include "estimation/alt_hold.h"
 #include "cal_manager.h"
 #include "watchdog.h"
 #include "estimation/attitude.h"
@@ -98,6 +100,11 @@ static bool  raw_cap;
 static float raw_thr_us;
 
 static float baro_height_cm(void);
+static float acc_body_g[3];              // IMU1 accelerometer, last sample (g)
+#define DEG2RAD_F 0.017453293f
+static althold_t alt;                    // fused height / climb rate and the altitude hold
+static uint32_t baro_last_ms;            // millis() of the last barometer sample
+#define ALT_SW_CH 6                      // CH7: altitude hold on above 1700 us
 // Accelerometer of IMU1 summed over one log period (flight log diagnostics).
 static struct { float sum[3], nsum, nsq; unsigned n, used; } facc;
 static void facc_add(const float a[3], bool used)
@@ -127,6 +134,9 @@ static fl_extra_t facc_take(float tr, float tp)
         x.i2_roll = r - tr; x.i2_pitch = p - tp;
     }
     x.baro_cm = baro_height_cm();
+    x.alt_cm = alt.h * 100.0f; x.vz_cms = alt.v * 100.0f;
+    x.alt_tgt_cm = alt.state == ALT_OFF ? 0 : alt.target * 100.0f;
+    x.alt_dthr_us = alt.dthr_us; x.alt_hold = (float)alt.state;
     return x;
 }
 static controller_t ctrl;
@@ -206,7 +216,7 @@ static void print_status(void)
     }
     cal_print_status();
     console_printf("  battery %.2f V (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
-    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  u baro  l flight log  g raw capture  k id capture  h help  (DFU! = bootloader)\r\n"
+    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  u baro  s sd card  l flight log  g raw capture  k id capture  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
 }
 
@@ -370,6 +380,7 @@ static void baro_task(uint32_t now)
     float pa, tc;
     if (!baro_poll(&pa, &tc)) return;
     baro_pa = pa; baro_tc = tc;
+    baro_last_ms = now;
     if (baro_ref_n < 16) {                           // reference = mean of the first 16 samples
         baro_p0 = baro_ref_n == 0 ? pa : baro_p0 + (pa - baro_p0) / (baro_ref_n + 1);
         baro_ref_n++;
@@ -377,6 +388,7 @@ static void baro_task(uint32_t now)
         baro_p0 += (pa - baro_p0) * (1.0f / 160.0f);  // disarmed: follow the weather, tau 5 s
     }
     baro_hist[baro_count++ % BARO_WIN] = baro_height_m(pa, baro_p0);
+    if (baro_ref_n >= 16) althold_baro(&alt, fmaxf(baro_height_m(pa, baro_p0), 0.0f));   // the arming ground is the floor
     baro_rate_n++;
     if (now - baro_rate_t0 >= 1000) { baro_rate_hz = baro_rate_n * 1000.0f / (now - baro_rate_t0); baro_rate_n = 0; baro_rate_t0 = now; }
 }
@@ -397,9 +409,30 @@ static void print_baro(void)
     float sd = n > 1 ? sqrtf(var / (n - 1)) : 0;
     console_printf("baro %9.2f Pa  %5.1f C  height %7.1f cm  noise(1s) %4.1f cm  %4.1f Hz\r\n",
                    baro_pa, baro_tc, baro_height_m(baro_pa, baro_p0) * 100.0f, sd * 100.0f, baro_rate_hz);
+    console_printf("  fused height %6.1f cm  climb %+5.1f cm/s  accel bias %+5.2f m/s2  hold %d  target %5.0f cm\r\n",
+                   alt.h * 100.0f, alt.v * 100.0f, alt.ba, (int)alt.state, alt.target * 100.0f);
     console_printf("  i2c ok %u err %u  raw %02x%02x%02x %02x%02x%02x %02x%02x %02x\r\n", baro_dbg.ok, baro_dbg.err,
                    baro_dbg.raw[0], baro_dbg.raw[1], baro_dbg.raw[2], baro_dbg.raw[3], baro_dbg.raw[4],
                    baro_dbg.raw[5], baro_dbg.raw[6], baro_dbg.raw[7], baro_dbg.raw[8]);
+}
+
+// ---- microSD probe (key s, disarmed only): identify the card and look at its first sector.
+static uint8_t sd_buf[512] __attribute__((aligned(4)));
+static void sd_probe(void)
+{
+    console_printf("SD: starting...\r\n");
+    if (!sd_init()) { console_printf("SD: FAILED at %s\r\n", sd_error()); return; }
+    const sd_card_t *c = sd_card();
+    console_printf("SD: ok, %s, %lu sectors = %lu MB, OCR %08lx, RCA %04lx, CID %02x%02x%02x%02x%02x%02x%02x%02x...\r\n",
+                   c->sdhc ? "SDHC/SDXC" : "SDSC", (unsigned long)c->sectors, (unsigned long)(c->sectors / 2048),
+                   (unsigned long)c->ocr, (unsigned long)c->rca, c->cid[0], c->cid[1], c->cid[2], c->cid[3],
+                   c->cid[4], c->cid[5], c->cid[6], c->cid[7]);
+    if (!sd_read_block(0, sd_buf)) { console_printf("SD: read of sector 0 FAILED: %s\r\n", sd_error()); return; }
+    console_printf("SD: sector 0 signature %02x%02x (55aa = valid), partition 1 type %02x start %lu size %lu,"
+                   " partition 2 type %02x\r\n", sd_buf[510], sd_buf[511], sd_buf[0x1BE + 4],
+                   (unsigned long)(sd_buf[0x1BE + 8] | sd_buf[0x1BE + 9] << 8 | sd_buf[0x1BE + 10] << 16 | (uint32_t)sd_buf[0x1BE + 11] << 24),
+                   (unsigned long)(sd_buf[0x1BE + 12] | sd_buf[0x1BE + 13] << 8 | sd_buf[0x1BE + 14] << 16 | (uint32_t)sd_buf[0x1BE + 15] << 24),
+                   sd_buf[0x1CE + 4]);
 }
 
 static void controller_step(const float gyro_dps[3])
@@ -411,7 +444,20 @@ static void controller_step(const float gyro_dps[3])
     float r, p, y, tr, tp;
     attitude_euler_deg(&att, &r, &p, &y);
     cal_level_trim(&tr, &tp);
-    sticks.throttle_ref = arming_throttle();       // 0 while disarmed, bench limited
+    // Vertical estimate every sample: vertical acceleration (up, gravity removed) from the
+    // accelerometer through the attitude, low-passed at 10 Hz.
+    {
+        float rr = (r - tr) * DEG2RAD_F, pp = (p - tp) * DEG2RAD_F;
+        float f_down = -sinf(pp) * acc_body_g[0] + sinf(rr) * cosf(pp) * acc_body_g[1] + cosf(rr) * cosf(pp) * acc_body_g[2];
+        static float a_up_f;
+        a_up_f += ((-f_down - 1.0f) * 9.81f - a_up_f) * 0.059f;
+        althold_predict(&alt, a_up_f, 0.001f);
+    }
+    float thr_stick = arming_throttle();           // 0 while disarmed, bench limited
+    bool alt_sw = ibus_link_ok(&rc, millis()) && rc.ch[ALT_SW_CH] > 1700;
+    sticks.throttle_ref = althold_step(&alt, alt_sw, arming_armed() && thr_stick > 0,
+                                       millis() - baro_last_ms, rc.ch[2], thr_stick,
+                                       (1.0f - CTRL_IDLE) * 1000.0f, 0.001f);
     sticks.throttle = sticks.throttle_ref * batt_throttle_gain();
     // The integrator only runs on the rig: otherwise there is no telling whether
     // the quad is free to move, and it would wind up.
@@ -707,7 +753,8 @@ static void handle_key(int c)
     case 'a': mode = MODE_ATT;   break;
     case 'm': mode = MODE_MIX;   break;
     case 'v': mode = MODE_VBAT;  break;
-    case 'u': mode = MODE_BARO; baro_ref_n = 0; break;
+    case 's': if (!arming_armed()) sd_probe(); break;
+    case 'u': mode = MODE_BARO; baro_ref_n = 0; if (!baro_ok() && !arming_armed()) baro_init(); break;
     case 'p': mode = MODE_PAUSE; console_printf("paused\r\n"); break;
     case 'i': imus_init(); print_status(); break;
     case 'd': debug_dump(); break;
@@ -919,6 +966,7 @@ int main(void)
                     acc_lpf_apply(0, s.accel_g, af);
                     attitude_update(&att, gn, af, 0.001f);
                     facc_add(s.accel_g, att.accel_used);
+                    for (int k = 0; k < 3; k++) acc_body_g[k] = s.accel_g[k];
                     if (raw_cap) flightlog_raw_add(g, s.accel_g, raw_thr_us, gn[1]);
                     controller_step(gn);
                     if (raw_cap) flightlog_idcap_add(g, s.accel_g, raw_thr_us, motor_cmd, &ctrl_out);

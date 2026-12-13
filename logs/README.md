@@ -1,0 +1,50 @@
+# Logs from the quadcopter
+
+Pulled over USB after each run (console keys `l`, `k`, `g`); the board keeps them in RAM only.
+Columns are described in [../docs/flight_log.md](../docs/flight_log.md); later flights have more columns.
+The numbers match the tabs of the "Quadcopter Test Reports" artifact.
+
+| Flight | File | ms per sample | Length | Battery V | Ended by | What was tested |
+|---|---|---|---|---|---|---|
+| 1 | `flight_01.csv` | 10 | 18 s | 11.88 → 11.81 | SwA | first tethered lifts; mirrored S1-S4 wiring, conclusions do not apply |
+| 2 | `flight_02.csv` | 10 | 23 s | 11.86 → 11.80 | SwA | mirrored S1-S4 wiring, conclusions do not apply |
+| 3 | `flight_03.csv` | 10 | 21 s | 12.54 → 12.48 | SwA | first log with correct wiring (rate P 0.02, angle P 3, yaw P 0.1) |
+| 4 | `flight_04.csv` | 10 | 30 s (buffer full: start missing) | 12.41 → 12.47 | SwA | not recorded |
+| 5 | `flight_05.csv` | 10 | 11 s | 12.47 → 12.33 | SwA | rate D 0, yaw P 0.2 |
+| 6 | `flight_06.csv` | 10 | 6 s | 12.40 → 12.29 | SwA | not recorded |
+| 7 | `flight_07.csv` | 10 | 17 s | 12.40 → 12.27 | SwA | not recorded |
+| 8 | `flight_08.csv` | 10 | 15 s | 12.36 → 12.19 | SwA | tethered lift-off |
+| 9 | `flight_09.csv` | 10 | 27 s | 12.31 → 12.07 | SwA | attitude estimate diagnostic |
+| 10 | `flight_10.csv` | 10 | 16 s | 12.25 → 12.16 | SwA | accelerometer low-pass, raw vibration capture |
+| 11 | `flight_11.csv` | 10 | 19 s | 12.22 → 12.04 | SwA | throttle-tracked gyro notch, weak accel gain in flight |
+| 12 | `flight_12.csv` | 10 | 13 s | 12.18 → 12.04 | SwA | radio trims set against the drift |
+| 13 | `flight_13.csv` | 10 | 30 s (buffer full: start missing) | 12.05 → 11.84 | rotating too fast | stick-flown hover with fine trims |
+| 14 | `flight_14.csv` | 10 | 31 s | 12.07 → 11.86 | SwA | angle feedforward and rate P 0.03 |
+| 15 | `flight_15.csv` | 10 | 50 s (buffer full: start missing) | 11.98 → 11.73 | SwA | rate gains +50%, level trim, radio yaw trim |
+| 16 | `flight_16.csv` | 10 | 50 s (buffer full: start missing) | 11.59 → 11.53 | SwA | feedforward 0.6, the longest flight |
+| 17 | `flight_17.csv` | 10 | 50 s (buffer full: start missing) | 11.66 → 11.34 | rotating too fast | throttle curve, feedforward 0.3, rate I 0.04 |
+| 18 | `flight_18.csv` | 10 | 37 s | 11.53 → 11.27 | SwA | feedforward 0.6, rate P 0.035 |
+| 19 | `flight_19.csv` | 10 | 50 s (buffer full: start missing) | 11.17 → 11.06 | SwA | yaw bias in the mixer, gyro low-pass 50 Hz |
+| 20 | `flight_20.csv` | 10 | 20 s | 12.51 → 12.21 | SwA | cap-aware mixer, fresh battery |
+| 21 | `flight_21.csv` | 10 | 50 s (buffer full: start missing) | 12.04 → 12.01 | SwA | battery compensation, a cool flight |
+| 22 | `flight_22.csv` | 20 | 71 s | 12.12 → 11.62 | rotating too fast | yaw limit near the cap, 100 s log |
+| 23 | `flight_23.csv` | 20 | 23 s | 11.66 → 11.28 | rotating too fast | roll and pitch snaps for the motor lag fit |
+| 24 | `flight_24.csv` | 20 | 48 s | 11.60 → 11.14 | rotating too fast | throttle bumps, thrust-path identification |
+| 25 | `flight_25.csv` | 20 | 100 s (buffer full: start missing) | 12.27 → 12.00 | SwA | corrected thrust constants, a 100 s flight |
+| 26 | `flight_26.csv` | 20 | 97 s | 12.20 → 11.68 | rotating too fast | caps raised to 1590 / 1700 µs, a 97 s flight that ended at touchdown |
+| 27 | `flight_27.csv` | 20 | 70 s | 11.99 → 11.59 | SwA | integrator anti-windup, a 70 s flight |
+| 28 | `flight_28.csv` | 20 | 59 s | 11.83 → 11.43 | SwA | barometer height logged, a climb to 2.1 m in a 59 s flight |
+| 29 | `flight_29.csv` | 20 | 77 s | 11.71 → 11.26 | SwA | first altitude hold, 23 s in hold between 1.0 and 2.1 m |
+
+## High-rate captures
+
+- `flight_23_ident_250hz.csv`: 5000 samples. identification capture: 5000 samples, 4 ms each, last one is the cut-off
+- `flight_24_ident_250hz.csv`: 5000 samples. identification capture: 5000 samples, 4 ms each, last one is the cut-off
+- `flight_10_raw_1khz.csv`: 8192 samples. raw capture: 8192 samples, 1 ms each, last one is the cut-off
+- `flight_11_raw_1khz.csv`: 8192 samples. raw capture: 8192 samples, 1 ms each, last one is the cut-off
+
+## Other
+
+- `rig/rig_1.csv` … `rig_5.csv`: rig-mode axis logs from before the first flights, taken with the
+  mirrored S1-S4 wiring.
+- `bench/`: console captures from bench checks (attitude, tilt, lift, radio channels, yaw, SwB scan).

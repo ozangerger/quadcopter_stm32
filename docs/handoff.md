@@ -1,34 +1,103 @@
-# Handoff: where things stand (2026-12-12)
+# Handoff: where things stand (2026-12-13)
 
-Read this first, then [control.md](control.md) and [rig_test.md](rig_test.md).
+Read this first, then [control.md](control.md), [flight_log.md](flight_log.md) and [hardware.md](hardware.md).
 
-## Working and checked on the bench
+## State
 
-- Both IMUs, attitude estimate, iBUS receiver, level-trim calibration from SwC.
-- S1–S4 drive M1–M4 in order; spin directions correct; ESCs calibrated.
-- Arming on SwA, stabiliser driving the motors inside tether limits
-  (1150–1650 µs per motor, 1550 µs average), tilt and rate cut-offs, hardware watchdog.
-- Battery monitor, matches a multimeter at one point (11.9 V).
-- Props on, strapped down: all four start together, up to full stick.
-- Not flown. Not tuned.
+- The quad flies free (no tether at the moment), stable, in 60–100 s flights. The attitude loop,
+  mixer, battery compensation, yaw bias, tilt compensation, notch filter and anti-windup are all
+  described in control.md and have been flown (flights 8, 12–23 and 25–29 are tabs in
+  the report artifact "Quadcopter Test Reports"; tests 9–11 were dropped from it to stay under the
+  256 KB page limit).
+- Limits in use: average throttle 1590 µs at 11.1 V (scaled by battery voltage), per motor
+  1700 µs. SwA up stops everything; tilt > 45°, roll/pitch rate > 250 °/s, link loss, gyro loss
+  and motor stall disarm.
+- Main remaining difficulty: altitude. In flight 27 the pilot moved the throttle 40–60 µs in
+  almost every 2 s window. Roll/pitch stick work is light.
 
-## Current test setup
+## Altitude (new, flown once)
 
-Broomstick across two chairs, **along the M2–M4 arm**, so M1 and M3 are the free
-motors. Both sides supported to limit rocking to about 20° each way.
+- DPS310 barometer on I2C2 (src/drivers/baro.c, i2c.c): 32 Hz, ±2.5 cm on the bench, ±20–30 cm
+  per sample with the motors running. Console key `u`. I2C start-up now frees a stuck bus and
+  retries (the baro was once "not found" after a power-on reset).
+- Altitude hold (src/estimation/alt_hold.c, documented in control.md): switch SwB = CH7 above
+  1700 µs, engages only above 0.80 m, stick commands climb rate. Flight 29 was the first test
+  (23 s in hold): smooth, but slow to reach the target, the target crept, and handing back made
+  it sink 1.1 m/s. Fixed in the build flashed afterwards (integrator 25, dead band ±80 µs,
+  3 s hand-back); that version has not flown yet. Try it next.
+- Lidar: two Pololu VL53L1X (POL3415) ordered, arriving about 3 days after 2026-12-12. Plan: it
+  replaces the baro as the height reference below 4 m. Needs the SDA/SCL pad pins of this
+  board (not confirmed; the baro uses I2C2 PB10/PB11).
 
-## Next step: first logged tuning run
+## SD card logging (in progress)
 
-No tuning log has been read yet. Rig settings and the log live in RAM only and
-are lost when the board loses power, so set them up again:
+### Done
 
-1. Battery unplugged, console open, type `RIG!`, then `x` `x` (arm axis), then
-   `1` `+` `+` (rate P 0.0225). Integrator stays off on this axis.
-2. Transmitter off, plug in the battery. USB can then be unplugged and plugged
-   back in while the battery stays connected.
-3. Run as in rig_test.md, plug USB back in, type `l` while disarmed.
+- Stage 1, checked on the bench 2026-12-13: src/drivers/sdmmc.c identifies the card and reads
+  single sectors by polling (console key `s`, disarmed only; nothing runs at boot or in flight).
+- Card: 15.2 GB SDHC, 31116288 sectors, 4-bit bus at 25 MHz (kernel clock PLL1Q 100 MHz), pins
+  PC8–PC11 data, PC12 clock, PD2 command (AF12). Insert or remove it with the board unpowered.
+- The card still has the Raspberry Pi layout (partition 1 FAT32 512 MB, partition 2 ext4).
+- There is **no write function yet**, and no error recovery after a failed transfer.
 
-## Tethered tests
+### Next steps, in order
+
+1. **Reformat the card (user, on the Mac; erases everything on it).** `diskutil list`, identify
+   the external 15.5 GB disk by size and name, then
+   `diskutil eraseDisk FAT32 FLIGHT MBR /dev/diskN`, eject, put it back in the board. Check
+   with key `s`: signature 55aa, partition 1 type 0b or 0c, partition 2 type 00.
+2. **Stage 2, files.**
+   - Add `sd_write_block` (CMD24, then wait for the card to stop being busy) and multi-block
+     write (CMD25 + CMD12) to sdmmc.c. Test with write, read back, compare on a scratch sector
+     inside a test file, not on raw sectors.
+   - Add FatFs (elm-chan.org, R0.15 or later, pinned in scripts/fetch_deps.sh), with a
+     `diskio.c` on top of sdmmc.c. Set `FF_USE_EXPAND 1`.
+   - Console command (disarmed only): mount, write a test file, read it back, list the root.
+   - Done when the Mac can open that file.
+3. **Stage 3, recording in flight.** The 1 kHz loop must never wait for the card.
+   - While disarmed: create `LOGnnnn.BIN`, pre-allocate it contiguous with `f_expand` (64 MB),
+     note its first sector.
+   - Armed: the loop only puts binary records into a RAM ring; a state machine in the main loop
+     sends full blocks to the card with the SDMMC internal DMA and polls for completion. No FatFs
+     calls while armed.
+   - At disarm: flush the last block, then `f_lseek` + `f_truncate` to the real length, and
+     prepare the next file.
+   - Rate 250 Hz, same fields as the RAM flight log (about 90 bytes, 23 kB/s). Give each record a
+     magic word and a sequence number, so a file left untrimmed by a power cut can still be read.
+   - Ring of at least 32 kB (about 1.4 s of card stall). Put it in AXI SRAM (`.ram_d1`): the DMA
+     cannot use DTCM. About 80 kB is free there; the D-cache is off, so no cache maintenance.
+     Count dropped records.
+   - Keep the RAM flight log and `l` as they are, as the fallback.
+   - Bench test first: props off, arm, run for minutes, check for dropped records and that the
+     control loop timing is unchanged.
+4. **Stage 4, converter.** A Python script that turns `LOGnnnn.BIN` into a CSV with the same
+   column names as `l`, saved in logs/ under the next flight number.
+
+## Logs
+
+Flights 1–29 are saved in [../logs/](../logs/README.md) (about 14 MB, not committed unless the
+git log says so). The board's own log is in RAM, so pull it after each flight and add it there.
+
+## Proposed, not built
+
+- Per-motor cap 1750 µs: in flight 26, positive yaw reached only 46 of 89 °/s because the CCW
+  pair already carries about 95 µs of yaw bias in hover and M1 sat on the 1700 µs cap.
+- Check that all four props are the same model (a 95 µs CCW/CW gap is large).
+- Smith predictor or setpoint prediction for the 52–56 µs torque path delay.
+
+## Working notes
+
+- Flash with scripts/flash.sh; it always prints "dfu-util: Error during download get_status",
+  then "Flash OK". Every flash resets the level trim to 0.00/0.00. Confirm the board is disarmed
+  first (console key `c`, motors 1000 and SwA up). The first command after a reconnect sometimes
+  prints nothing; send it again.
+- The flight log (key `l`) lives in RAM and is lost at power-off or flash. Pull it right after
+  each flight.
+- Nothing here is committed unless the git log says so; the user commits.
+
+## History (older, partly superseded)
+
+### Tethered tests (2026-12-12)
 
 - Output limits raised to 1550 us average / 1650 us per motor (they could not
   lift the quad at 1400/1500). First tethered lift done 2026-12-12, then a

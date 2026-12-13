@@ -283,3 +283,34 @@ why stick at the bottom overrides the controller.
 
 - Real all-up weight and motor model, to check the estimates above.
 - Final gains: from the single-axis rig and logs.
+
+## Altitude hold (barometer + accelerometer)
+
+Code: [src/estimation/alt_hold.c](../src/estimation/alt_hold.c), driver [src/drivers/baro.c](../src/drivers/baro.c),
+wiring in `controller_step` (main.c). The DPS310 (I2C2, 32 Hz, 8x oversampling) gives the height above the
+pressure it read while disarmed (the reference follows the weather with a 5 s time constant until arming, then
+freezes; readings below it count as 0). A three-state observer (height, climb rate, accelerometer bias; all poles at
+1.8 rad/s) integrates the vertical acceleration (accelerometer through the attitude, 10 Hz low-pass, gravity removed)
+and is pulled to the baro. In flight 28 single baro samples scattered by +-20-30 cm with the motors running (+-2.5 cm
+on the bench), which is why it is blended and not used directly.
+
+Hold (switch on CH7 above 1700 us, `ALT_SW_CH` in main.c; SwC/CH6 stays the calibration switch):
+- It only engages above 0.80 m (baro unreliable near the ground: ground effect, spin-up pressure spikes) and gives
+  up below 0.45 m; the target never goes below 0.75 m. After giving up, the switch has to go off before it engages again.
+- At engage: target = height + 0.8 s of climb, and the stick position at that moment is the centre. The stick then
+  commands a climb rate (dead band +-80 us, full rate at +-280 us: +1.0 m/s up, -0.8 m/s down); with it centred the
+  height is held.
+- Control: climb-rate target = stick rate + 1/s * height error (limited to 1.5 m/s); collective correction =
+  60 us per m/s of rate error + an integrator (25 us per m/s*s, limit 80 us), total limited to +-150 us around the
+  throttle the stick had at engage. The roll/pitch/yaw loops are untouched.
+- Switch off, no baro sample for 300 ms or below 0.45 m: the stick takes over, plus the collective the hold had
+  added, which runs out over 3 s (flight 29: handing back at once dropped the quad 1 m/s, because the stick sat
+  about 30 us under the hover). Stick at the bottom or disarm: the stick at once. SwA up still stops the motors.
+- Flight 29 (first test, 23 s in hold, 1.0-2.1 m): the height followed the baro smoothly, with none of the 60 cm
+  swings of the manual flying; it approached the target slowly (the integrator needed ~10 s to find the +30 us the
+  stick was short of) and the narrow +-40 us dead band let the target creep, so both were widened/sped up.
+- PC simulation (noisy baro and accelerometer, 35 ms thrust lag, 20 us hover offset): about 15 cm rms hold error,
+  integrator converges to the offset. Not flown yet.
+
+The flight log gets `alt_cm`, `vz_cms`, `alt_tgt_cm`, `alt_dthr_us`, `alt_hold` (0 off, 1 holding, 2 handing back).
+Console key `u` shows the baro, the fused height, climb rate and bias live.

@@ -33,7 +33,18 @@ static int32_t sx(uint32_t v, int bits)
     return (int32_t)(v << (32 - bits)) >> (32 - bits);
 }
 
+static bool baro_try(void);
+
 bool baro_init(void)
+{
+    for (int i = 0; i < 3; i++) {                  // a device mid-transfer after a reset may need a second go
+        if (baro_try()) return true;
+        delay_ms(20);
+    }
+    return false;
+}
+
+static bool baro_try(void)
 {
     ok = false;
     i2c_init();

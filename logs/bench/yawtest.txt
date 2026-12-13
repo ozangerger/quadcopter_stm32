@@ -1,0 +1,425 @@
+   0.37 ## connected /dev/cu.usbmodem2101
+   0.42 c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  l flight log  h help  (DFU! = bootloader)
+   0.42 Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g
+   0.42 
+   0.42 disarmed M 1000 1000 1000 1000 | 11.9 V | R 1500 P 1500 T 1018 Y 1500 | CH5 1000 CH6 1000 CH7 1500 CH8 1500 CH9 1500 CH10 1500 | 160 fr/s age    6 ms crc 0 uart 1
+   0.42 disarmed M 1000 1000 1000 1000 | 11.8 V | R 1500 P 1500 T 1018 Y 1500 | CH5 1000 CH6 1000 CH7 1500 CH8 1500 CH9 1500 CH10 1500 | 130 fr/s age    6 ms crc 0 uart 1
+   0.42 disarmed M 1000 1000 1000 1000 | 11.8 V | R 1500 P 1500 T 1018 Y 1500 | CH5 1000 CH6 1000 CH7 1500 CH8 1500 CH9 1500 CH10 1500 | 130 fr/s age    6 ms crc 0 uart 1
+   0.42 disarmed M 1000 1000 1000 1000 | 11.8 V | R 1500 P 1500 T 1018 Y 1500 | CH5 1000 CH6 1000 CH7 1500 CH8 1500 CH9 1500 CH10 1500 | 130 fr/s age    6 ms crc 0 uart 1
+   0.48 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   +0.1 M4   +0.1 | up:
+   0.59 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.6 M3   -0.0 M4   +0.5 | up:
+   0.69 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.3 M2   -0.6 M3   -0.1 M4   +0.4 | up:
+   0.80 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.3 M2   -0.6 M3   -0.1 M4   +0.4 | up:
+   0.85 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.5 M3   +0.1 M4   +0.5 | up:
+   0.96 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.2 M4   +0.3 | up:
+   1.07 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.1 M3   +0.2 M4   +0.2 | up:
+   1.18 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.0 M3   +0.1 M4   +0.4 | up:
+   1.29 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.2 M3   +0.0 M4   +0.1 | up:
+   1.39 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.2 M3   -0.1 M4   +0.3 | up:
+   1.50 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.4 M3   -0.2 M4   +0.3 | up:
+   1.55 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.2 M3   -0.3 M4   +0.3 | up:
+   1.65 roll   -0.1 pitch   -0.1 | avg 1151 us | M1   +0.1 M2   -0.6 M3   +0.0 M4   +0.5 | up:
+   1.76 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.2 M2   -0.4 M3   +0.1 M4   +0.5 | up:
+   1.87 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.1 M2   -0.3 M3   -0.0 M4   +0.4 | up:
+   1.98 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.2 M4   +0.3 | up:
+   2.08 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.2 M4   +0.2 | up:
+   2.19 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.2 M3   +0.1 M4   +0.3 | up:
+   2.30 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.0 M3   -0.3 M4   +0.5 | up:
+   2.35 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.1 M4   +0.3 | up:
+   2.46 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.1 M2   -0.5 M3   -0.2 M4   +0.5 | up:
+   2.57 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.0 M2   -0.5 M3   -0.1 M4   +0.6 | up:
+   2.68 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.0 M2   -0.5 M3   +0.1 M4   +0.4 | up:
+   2.79 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   -0.1 M4   +0.5 | up:
+   2.90 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.3 M3   +0.3 M4   +0.3 | up:
+   2.95 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   +0.4 M4   +0.0 | up:
+   3.05 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   +0.1 M3   +0.0 M4   +0.2 | up:
+   3.16 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.2 M3   +0.2 M4   +0.1 | up:
+   3.26 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.3 M3   -0.0 M4   +0.2 | up:
+   3.37 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.1 M2   -0.4 M3   -0.1 M4   +0.4 | up:
+   3.48 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.0 M2   -0.4 M3   -0.2 M4   +0.6 | up:
+   3.58 roll   -0.1 pitch   -0.1 | avg 1151 us | M1   +0.2 M2   -0.6 M3   -0.1 M4   +0.5 | up:
+   3.69 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.1 M2   -0.5 M3   +0.1 M4   +0.5 | up:
+   3.80 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.3 M4   +0.3 | up:
+   3.85 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.1 M2   -0.3 M3   +0.2 M4   +0.1 | up:
+   3.96 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.5 M2   -0.1 M3   +0.1 M4   +0.5 | up:
+   4.07 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.1 M3   +0.1 M4   +0.1 | up:
+   4.18 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.2 M3   -0.1 M4   +0.3 | up:
+   4.29 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   +0.0 M4   +0.2 | up:
+   4.39 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.3 M2   -0.4 M3   -0.2 M4   +0.3 | up:
+   4.50 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.5 M3   -0.1 M4   +0.5 | up:
+   4.55 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.6 M3   +0.0 M4   +0.4 | up:
+   4.65 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.0 M2   -0.6 M3   +0.4 M4   +0.2 | up:
+   4.76 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.4 M2   -0.3 M3   +0.1 M4   +0.6 | up:
+   4.86 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.2 M2   -0.1 M3   +0.1 M4   +0.3 | up:
+   4.97 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.2 M2   -0.1 M3   +0.0 M4   +0.2 | up:
+   5.07 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.1 M3   -0.0 M4   +0.3 | up:
+   5.18 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.3 M3   +0.1 M4   +0.1 | up:
+   5.29 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.5 M3   -0.2 M4   +0.5 | up:
+   5.39 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.3 M2   -0.6 M3   -0.1 M4   +0.3 | up:
+   5.50 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.3 M2   -0.5 M3   -0.0 M4   +0.2 | up:
+   5.56 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.4 M3   +0.0 M4   +0.3 | up:
+   5.66 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.3 M3   +0.2 M4   +0.5 | up:
+   5.77 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.2 M4   +0.3 | up:
+   5.88 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.1 M4   +0.3 | up:
+   5.98 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.2 M4   +0.3 | up:
+   6.09 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.4 M3   -0.1 M4   +0.4 | up:
+   6.20 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.2 M4   +0.4 | up:
+   6.25 roll   -0.1 pitch   -0.1 | avg 1151 us | M1   +0.2 M2   -0.5 M3   -0.1 M4   +0.4 | up:
+   6.35 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.3 M2   -0.4 M3   -0.3 M4   +0.4 | up:
+   6.45 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.5 M3   +0.1 M4   +0.4 | up:
+   6.56 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.4 M3   +0.2 M4   +0.5 | up:
+   6.66 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.4 M2   -0.2 M3   +0.2 M4   +0.4 | up:
+   6.77 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.0 M4   +0.3 | up:
+   6.87 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.3 M2   +0.0 M3   +0.0 M4   +0.2 | up:
+   6.98 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   +0.2 M4   +0.2 | up:
+   7.09 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.1 M4   +0.3 | up:
+   7.19 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   -0.0 M4   +0.4 | up:
+   7.30 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.5 M3   -0.2 M4   +0.5 | up:
+   7.40 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.5 M3   +0.2 M4   +0.3 | up:
+   7.50 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.0 M2   -0.5 M3   +0.1 M4   +0.4 | up:
+   7.55 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.4 M3   +0.2 M4   +0.4 | up:
+   7.66 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.2 M4   +0.3 | up:
+   7.76 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.2 M3   +0.1 M4   +0.2 | up:
+   7.87 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.1 M3   +0.0 M4   +0.2 | up:
+   7.97 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.2 M3   -0.0 M4   +0.3 | up:
+   8.08 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.3 M3   -0.1 M4   +0.4 | up:
+   8.18 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.3 M3   -0.1 M4   +0.4 | up:
+   8.29 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   -0.1 M4   +0.5 | up:
+   8.35 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.2 M2   -0.6 M3   +0.1 M4   +0.3 | up:
+   8.45 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.4 M3   +0.3 M4   +0.3 | up:
+   8.56 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.3 M4   +0.2 | up:
+   8.66 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.4 M4   +0.1 | up:
+   8.77 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.2 M4   +0.2 | up:
+   8.87 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.2 M3   +0.0 M4   +0.2 | up:
+   8.98 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.1 M4   +0.3 | up:
+   9.09 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.2 M2   -0.6 M3   +0.0 M4   +0.3 | up:
+   9.19 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.4 M3   -0.2 M4   +0.4 | up:
+   9.30 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.5 M3   +0.1 M4   +0.5 | up:
+   9.35 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   -0.1 M4   +0.5 | up:
+   9.45 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.4 M3   +0.2 M4   +0.2 | up:
+   9.56 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.1 M3   +0.2 M4   +0.3 | up:
+   9.67 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.1 M4   +0.3 | up:
+   9.78 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.3 M3   +0.1 M4   +0.2 | up:
+   9.89 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.1 M3   -0.1 M4   +0.4 | up:
+   9.99 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.3 M2   -0.4 M3   -0.2 M4   +0.4 | up:
+  10.05 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.3 M2   -0.6 M3   -0.0 M4   +0.4 | up:
+  10.15 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.2 M2   -0.6 M3   +0.1 M4   +0.4 | up:
+  10.25 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.4 M3   -0.1 M4   +0.5 | up:
+  10.36 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.1 M4   +0.4 | up:
+  10.47 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.5 M2   -0.0 M3   +0.2 M4   +0.3 | up:
+  10.57 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.3 M4   +0.1 | up:
+  10.68 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   +0.4 M4   +0.0 | up:
+  10.79 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.1 M3   -0.1 M4   +0.4 | up:
+  10.89 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.3 M3   -0.1 M4   +0.4 | up:
+  10.95 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.2 M2   -0.6 M3   -0.0 M4   +0.4 | up:
+  11.05 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.2 M2   -0.5 M3   +0.0 M4   +0.3 | up:
+  11.15 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.5 M3   -0.0 M4   +0.4 | up:
+  11.26 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   -0.0 M4   +0.5 | up:
+  11.36 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.1 M4   +0.4 | up:
+  11.47 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.2 M3   +0.2 M4   +0.1 | up:
+  11.57 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.2 M3   +0.2 M4   +0.1 | up:
+  11.68 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.1 M3   -0.1 M4   +0.4 | up:
+  11.79 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.2 M3   -0.1 M4   +0.3 | up:
+  11.89 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.3 M2   -0.4 M3   +0.0 M4   +0.1 | up:
+  12.00 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.3 M4   +0.5 | up:
+  12.05 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.2 M2   -0.5 M3   -0.1 M4   +0.4 | up:
+  12.16 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.4 M3   +0.0 M4   +0.5 | up:
+  12.26 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.5 M3   +0.3 M4   +0.2 | up:
+  12.36 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.2 M4   +0.2 | up:
+  12.47 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.1 M4   +0.2 | up:
+  12.57 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.0 M3   +0.1 M4   +0.2 | up:
+  12.68 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.0 M2   -0.2 M3   -0.0 M4   +0.3 | up:
+  12.79 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.0 M2   -0.2 M3   -0.1 M4   +0.3 | up:
+  12.90 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.2 M2   -0.4 M3   -0.1 M4   +0.4 | up:
+  12.95 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   -0.1 M2   -0.5 M3   -0.0 M4   +0.7 | up:
+  13.05 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   -0.2 M4   +0.6 | up:
+  13.15 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.4 M3   +0.0 M4   +0.5 | up:
+  13.26 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.1 M4   +0.4 | up:
+  13.37 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.3 M4   +0.2 | up:
+  13.48 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.1 M3   +0.1 M4   +0.2 | up:
+  13.58 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.2 M3   +0.3 M4   +0.1 | up:
+  13.69 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.2 M3   -0.1 M4   +0.2 | up:
+  13.80 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   -0.0 M4   +0.3 | up:
+  13.85 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.5 M3   -0.1 M4   +0.4 | up:
+  13.96 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   -0.3 M4   +0.7 | up:
+  14.06 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.4 M3   +0.1 M4   +0.4 | up:
+  14.17 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.4 M3   +0.3 M4   +0.4 | up:
+  14.28 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   +0.2 M4   +0.2 | up:
+  14.39 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.5 M2   +0.0 M3   +0.1 M4   +0.4 | up:
+  14.44 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.1 M3   +0.0 M4   +0.0 | up:
+  14.55 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.2 M3   +0.0 M4   +0.2 | up:
+  14.65 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.2 M3   -0.0 M4   +0.2 | up:
+  14.76 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.4 M3   -0.2 M4   +0.4 | up:
+  14.86 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.6 M3   -0.1 M4   +0.6 | up:
+  14.97 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.0 M2   -0.5 M3   +0.2 M4   +0.3 | up:
+  15.08 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.4 M3   +0.1 M4   +0.3 | up:
+  15.19 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.2 M4   +0.3 | up:
+  15.29 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.2 M4   +0.2 | up:
+  15.36 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.2 M3   +0.2 M4   +0.0 | up:
+  15.46 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.1 M3   +0.1 M4   +0.2 | up:
+  15.57 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.1 M3   -0.1 M4   +0.4 | up:
+  15.68 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.3 M3   -0.1 M4   +0.5 | up:
+  15.78 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.3 M2   -0.7 M3   -0.2 M4   +0.5 | up:
+  15.89 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.4 M3   -0.3 M4   +0.8 | up:
+  15.94 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.7 M3   +0.1 M4   +0.5 | up:
+  16.05 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.4 M3   +0.1 M4   +0.5 | up:
+  16.16 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.3 M3   +0.1 M4   +0.4 | up:
+  16.26 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.3 M4   +0.1 | up:
+  16.38 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.2 M3   +0.2 M4   +0.2 | up:
+  16.48 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.3 M3   +0.0 M4   +0.1 | up:
+  16.59 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.1 M4   +0.3 | up:
+  16.70 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.5 M3   -0.0 M4   +0.3 | up:
+  16.75 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.5 M3   +0.1 M4   +0.4 | up:
+  16.85 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.5 M3   -0.0 M4   +0.6 | up:
+  16.96 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.1 M4   +0.4 | up:
+  17.07 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.3 M3   +0.3 M4   +0.3 | up:
+  17.17 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.1 M3   +0.2 M4   +0.2 | up:
+  17.28 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   +0.2 M3   -0.1 M4   +0.2 | up:
+  17.39 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.2 M3   +0.2 M4   +0.2 | up:
+  17.50 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.1 M3   -0.2 M4   +0.3 | up:
+  17.55 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.5 M3   +0.0 M4   +0.3 | up:
+  17.66 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.5 M3   -0.0 M4   +0.3 | up:
+  17.76 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.5 M3   -0.0 M4   +0.5 | up:
+  17.87 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.0 M4   +0.4 | up:
+  17.98 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   +0.2 M4   +0.2 | up:
+  18.09 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.1 M3   +0.3 M4   +0.1 | up:
+  18.19 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.2 M3   +0.2 M4   +0.3 | up:
+  18.29 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.1 M3   +0.1 M4   +0.2 | up:
+  18.34 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   +0.2 M4   +0.1 | up:
+  18.45 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.5 M3   -0.1 M4   +0.4 | up:
+  18.56 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.3 M4   +0.5 | up:
+  18.66 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.0 M2   -0.3 M3   -0.2 M4   +0.4 | up:
+  18.77 roll   -0.1 pitch   -0.1 | avg 1151 us | M1   +0.1 M2   -0.6 M3   +0.1 M4   +0.4 | up:
+  18.88 roll   -0.1 pitch   -0.1 | avg 1151 us | M1   -0.0 M2   -0.5 M3   +0.2 M4   +0.3 | up:
+  18.99 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.2 M2   -0.4 M3   +0.3 M4   +0.3 | up:
+  19.09 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.4 M2   +0.1 M3   -0.0 M4   +0.4 | up:
+  19.15 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.2 M4   +0.2 | up:
+  19.25 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.1 M2   -0.1 M3   -0.0 M4   +0.2 | up:
+  19.35 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.0 M2   -0.3 M3   -0.1 M4   +0.4 | up:
+  19.46 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.1 M4   +0.4 | up:
+  19.56 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.0 M2   -0.4 M3   -0.1 M4   +0.5 | up:
+  19.67 roll   -0.1 pitch   -0.1 | avg 1151 us | M1   +0.0 M2   -0.5 M3   +0.1 M4   +0.4 | up:
+  19.78 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   +0.1 M2   -0.5 M3   +0.2 M4   +0.3 | up:
+  19.88 roll   -0.1 pitch   -0.1 | avg 1150 us | M1   -0.1 M2   -0.3 M3   +0.2 M4   +0.3 | up:
+  19.99 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.1 M3   +0.2 M4   +0.4 | up:
+  20.04 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.2 M4   +0.2 | up:
+  20.15 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.1 M3   +0.1 M4   +0.2 | up:
+  20.25 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.1 M4   +0.3 | up:
+  20.36 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.4 M3   -0.2 M4   +0.5 | up:
+  20.46 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   -0.2 M4   +0.5 | up:
+  20.57 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.5 M3   -0.0 M4   +0.4 | up:
+  20.67 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.2 M2   -0.6 M3   -0.0 M4   +0.5 | up:
+  20.77 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   -0.2 M2   -0.6 M3   +0.4 M4   +0.4 | up:
+  20.88 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.2 M3   +0.2 M4   +0.3 | up:
+  20.99 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.3 M3   +0.4 M4   +0.3 | up:
+  21.04 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.2 M3   +0.3 M4   +0.3 | up:
+  21.15 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.1 M3   +0.2 M4   +0.0 | up:
+  21.25 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   +0.1 M4   +0.2 | up:
+  21.35 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.3 M3   -0.1 M4   +0.4 | up:
+  21.46 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.3 M3   -0.1 M4   +0.2 | up:
+  21.57 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.2 M2   -0.6 M3   -0.0 M4   +0.5 | up:
+  21.68 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.4 M3   -0.0 M4   +0.5 | up:
+  21.78 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.4 M3   +0.1 M4   +0.4 | up:
+  21.89 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.4 M3   +0.4 M4   +0.4 | up:
+  21.99 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.3 M4   +0.2 | up:
+  22.04 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.5 M2   +0.1 M3   -0.2 M4   +0.6 | up:
+  22.15 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.1 M3   -0.0 M4   +0.3 | up:
+  22.25 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.2 M3   -0.1 M4   +0.2 | up:
+  22.36 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.5 M3   -0.2 M4   +0.5 | up:
+  22.47 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.4 M3   -0.1 M4   +0.5 | up:
+  22.57 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.3 M3   -0.1 M4   +0.6 | up:
+  22.68 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   -0.0 M2   -0.6 M3   +0.3 M4   +0.3 | up:
+  22.78 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.3 M4   +0.3 | up:
+  22.89 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.2 M4   +0.2 | up:
+  22.94 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.2 M3   +0.2 M4   +0.3 | up:
+  23.05 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.1 M3   +0.0 M4   +0.1 | up:
+  23.15 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.4 M3   +0.1 M4   +0.3 | up:
+  23.25 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.1 M3   -0.3 M4   +0.4 | up:
+  23.36 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.4 M3   -0.1 M4   +0.3 | up:
+  23.46 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.4 M3   -0.1 M4   +0.4 | up:
+  23.57 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.0 M4   +0.5 | up:
+  23.68 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.4 M3   +0.1 M4   +0.5 | up:
+  23.79 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.4 M3   +0.4 M4   +0.3 | up:
+  23.89 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   +0.1 M3   +0.0 M4   +0.3 | up:
+  23.94 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   +0.0 M3   -0.0 M4   +0.3 | up:
+  24.05 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.1 M3   +0.1 M4   +0.1 | up:
+  24.16 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.2 M3   -0.2 M4   +0.4 | up:
+  24.26 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.4 M3   -0.1 M4   +0.4 | up:
+  24.37 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.6 M3   -0.0 M4   +0.5 | up:
+  24.47 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.0 M2   -0.6 M3   +0.1 M4   +0.4 | up:
+  24.58 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.4 M3   -0.0 M4   +0.5 | up:
+  24.68 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.1 M4   +0.4 | up:
+  24.79 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.4 M2   -0.2 M3   +0.2 M4   +0.5 | up:
+  24.84 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.0 M4   +0.4 | up:
+  24.94 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.2 M4   +0.1 | up:
+  25.05 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.0 M2   -0.0 M3   -0.1 M4   +0.2 | up:
+  25.15 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.2 M2   -0.3 M3   -0.2 M4   +0.3 | up:
+  25.26 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.2 M2   -0.5 M3   -0.1 M4   +0.4 | up:
+  25.36 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.6 M3   +0.1 M4   +0.4 | up:
+  25.46 roll   -0.1 pitch   -0.0 | avg 1151 us | M1   +0.1 M2   -0.6 M3   +0.1 M4   +0.5 | up:
+  25.57 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.5 M3   +0.2 M4   +0.6 | up:
+  25.68 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.3 M3   +0.3 M4   +0.3 | up:
+  25.78 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.2 M2   -0.2 M3   +0.3 M4   +0.1 | up:
+  25.88 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.3 M2   -0.1 M3   +0.1 M4   +0.3 | up:
+  25.99 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.0 M2   -0.1 M3   +0.1 M4   +0.0 | up:
+  26.04 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   -0.1 M2   -0.2 M3   -0.1 M4   +0.4 | up:
+  26.14 roll   -0.1 pitch   -0.0 | avg 1150 us | M1   +0.1 M2   -0.5 M3   +0.0 M4   +0.4 | up:
+  26.25 roll   -0.1 pitch   +0.0 | avg 1155 us | M1   -4.6 M2   -0.6 M3   +5.3 M4   -0.1 | up: M3
+  26.36 roll   -0.4 pitch   +0.3 | avg 1152 us | M1   -2.4 M2   +0.3 M3   -1.0 M4   +3.2 | up: M4
+  26.46 roll   -0.2 pitch   +0.1 | avg 1152 us | M1   +3.8 M2   -1.3 M3   -2.2 M4   -0.3 | up: M1
+  26.57 roll   -0.0 pitch   -0.1 | avg 1152 us | M1   +1.2 M2   +0.1 M3   -2.2 M4   +1.0 | up:
+  26.68 roll   +0.2 pitch   -0.3 | avg 1155 us | M1   +3.7 M2   +0.1 M3   -4.9 M4   +1.1 | up: M1
+  26.79 roll   +0.3 pitch   -0.4 | avg 1153 us | M1   -2.6 M2   +0.6 M3   +1.1 M4   +1.0 | up:
+  26.84 roll   -0.1 pitch   +0.0 | avg 1156 us | M1   -6.3 M2   +1.9 M3   +1.6 M4   +2.8 | up: M4
+  26.95 roll   -0.4 pitch   +0.3 | avg 1172 us | M1  -21.8 M2  +20.4 M3  -18.3 M4  +19.7 | up: M2 M4
+  27.06 roll   -0.3 pitch   +0.2 | avg 1205 us | M1  -46.9 M2  +51.0 M3  -54.9 M4  +50.8 | up: M2 M4
+  27.17 roll   +0.3 pitch   -0.4 | avg 1240 us | M1  -80.8 M2  +86.3 M3  -89.7 M4  +84.3 | up: M2 M4
+  27.28 roll   +0.5 pitch   -0.6 | avg 1268 us | M1 -118.1 M2 +118.2 M3 -116.7 M4 +116.6 | up: M2 M4
+  27.38 roll   +0.4 pitch   -0.5 | avg 1300 us | M1 -149.7 M2 +149.3 M3 -150.4 M4 +150.7 | up: M2 M4
+  27.49 roll   +0.2 pitch   -0.3 | avg 1307 us | M1 -157.5 M2 +151.9 M3 -150.3 M4 +155.9 | up: M2 M4
+  27.54 roll   +0.2 pitch   -0.2 | avg 1299 us | M1 -149.4 M2 +148.1 M3 -149.0 M4 +150.2 | up: M2 M4
+  27.65 roll   +0.4 pitch   -0.4 | avg 1310 us | M1 -139.1 M2 +150.5 M3 -159.9 M4 +148.5 | up: M2 M4
+  27.75 roll   +0.3 pitch   -0.4 | avg 1300 us | M1 -146.0 M2 +147.4 M3 -149.5 M4 +148.2 | up: M2 M4
+  27.86 roll   +0.0 pitch   +0.0 | avg 1304 us | M1 -153.6 M2 +145.2 M3 -136.2 M4 +144.7 | up: M2 M4
+  27.97 roll   -0.1 pitch   +0.3 | avg 1297 us | M1 -145.3 M2 +147.5 M3 -147.0 M4 +144.8 | up: M2 M4
+  28.07 roll   +0.3 pitch   -0.2 | avg 1316 us | M1 -148.2 M2 +157.1 M3 -165.7 M4 +156.7 | up: M2 M4
+  28.18 roll   +0.4 pitch   -0.5 | avg 1322 us | M1 -166.0 M2 +170.0 M3 -172.0 M4 +168.0 | up: M2 M4
+  28.29 roll   +0.5 pitch   -0.5 | avg 1324 us | M1 -168.0 M2 +173.1 M3 -173.9 M4 +168.7 | up: M2 M4
+  28.34 roll   +0.6 pitch   -0.5 | avg 1292 us | M1 -138.9 M2 +144.9 M3 -141.6 M4 +135.6 | up: M2 M4
+  28.45 roll   +0.6 pitch   -0.5 | avg 1270 us | M1 -116.6 M2 +119.2 M3 -120.3 M4 +117.7 | up: M2 M4
+  28.55 roll   +0.5 pitch   -0.4 | avg 1266 us | M1 -115.8 M2 +115.6 M3 -116.2 M4 +116.4 | up: M2 M4
+  28.66 roll   +0.4 pitch   -0.2 | avg 1267 us | M1 -113.2 M2 +115.8 M3 -117.1 M4 +114.5 | up: M2 M4
+  28.76 roll   +0.2 pitch   +0.1 | avg 1262 us | M1 -112.4 M2 +107.7 M3 -104.2 M4 +108.9 | up: M2 M4
+  28.87 roll   -0.5 pitch   +0.7 | avg 1290 us | M1 -139.7 M2 +134.5 M3 -125.5 M4 +130.7 | up: M2 M4
+  28.98 roll   -0.3 pitch   +0.6 | avg 1303 us | M1 -150.3 M2 +153.6 M3 -153.4 M4 +150.0 | up: M2 M4
+  29.09 roll   -0.2 pitch   +0.6 | avg 1221 us | M1  -70.6 M2  +68.6 M3  -67.0 M4  +69.0 | up: M2 M4
+  29.14 roll   -0.3 pitch   +0.7 | avg 1154 us | M1   -4.3 M2   +1.3 M3   +2.6 M4   +0.4 | up: M3
+  29.24 roll   -0.3 pitch   +0.7 | avg 1152 us | M1   -2.4 M2   +0.8 M3   +1.0 M4   +0.6 | up:
+  29.35 roll   -0.1 pitch   +0.5 | avg 1153 us | M1   +0.7 M2   +2.0 M3   -3.0 M4   +0.3 | up:
+  29.46 roll   +0.2 pitch   +0.2 | avg 1154 us | M1   +4.0 M2   +0.5 M3   -3.7 M4   -0.9 | up: M1
+  29.56 roll   +0.4 pitch   -0.1 | avg 1152 us | M1   +2.7 M2   +0.7 M3   -2.1 M4   -1.2 | up: M1
+  29.67 roll   +0.4 pitch   -0.1 | avg 1151 us | M1   -1.4 M2   +1.1 M3   +1.2 M4   -0.9 | up:
+  29.78 roll   +0.2 pitch   +0.2 | avg 1153 us | M1   -2.6 M2   +1.1 M3   +2.7 M4   -1.2 | up: M3
+  29.88 roll   -0.0 pitch   +0.3 | avg 1152 us | M1   -2.0 M2   +0.9 M3   +2.2 M4   -1.1 | up: M3
+  29.99 roll   -0.0 pitch   +0.3 | avg 1151 us | M1   +0.5 M2   +1.0 M3   -0.9 M4   -0.5 | up:
+  30.04 roll   +0.1 pitch   +0.2 | avg 1152 us | M1   +1.9 M2   +0.8 M3   -2.2 M4   -0.5 | up:
+  30.15 roll   +0.3 pitch   +0.0 | avg 1151 us | M1   +1.5 M2   +0.6 M3   -1.4 M4   -0.7 | up:
+  30.26 roll   +0.3 pitch   +0.0 | avg 1151 us | M1   +0.2 M2   +0.6 M3   -0.1 M4   -0.7 | up:
+  30.36 roll   +0.2 pitch   +0.1 | avg 1151 us | M1   -0.9 M2   +0.7 M3   +1.0 M4   -0.7 | up:
+  30.47 roll   +0.1 pitch   +0.2 | avg 1151 us | M1   -1.3 M2   +0.7 M3   +1.3 M4   -0.8 | up:
+  30.58 roll   +0.0 pitch   +0.3 | avg 1153 us | M1   -3.2 M2   +0.9 M3   +3.1 M4   -0.8 | up: M3
+  30.68 roll   -0.1 pitch   +0.4 | avg 1152 us | M1   -2.1 M2   +1.2 M3   +1.8 M4   -0.9 | up:
+  30.79 roll   -0.1 pitch   +0.4 | avg 1152 us | M1   +1.2 M2   +1.3 M3   -2.1 M4   -0.4 | up:
+  30.84 roll   +0.2 pitch   +0.1 | avg 1154 us | M1   +4.4 M2   -2.9 M3   +2.9 M4   -4.3 | up: M1 M3
+  30.95 roll   -0.3 pitch   +0.6 | avg 1160 us | M1  +16.0 M2   -6.6 M3   +0.6 M4  -10.0 | up: M1
+  31.05 roll   -0.2 pitch   +0.5 | avg 1176 us | M1  +26.2 M2  -26.0 M3  +25.9 M4  -26.1 | up: M1 M3
+  31.16 roll   -0.1 pitch   +0.4 | avg 1201 us | M1  +50.5 M2  -49.6 M3  +49.9 M4  -50.8 | up: M1 M3
+  31.27 roll   -0.2 pitch   +0.6 | avg 1212 us | M1  +62.0 M2  -60.4 M3  +60.3 M4  -61.9 | up: M1 M3
+  31.38 roll   -0.3 pitch   +0.6 | avg 1242 us | M1  +89.1 M2  -90.2 M3  +93.4 M4  -92.3 | up: M1 M3
+  31.49 roll   -0.4 pitch   +0.6 | avg 1263 us | M1 +109.1 M2 -111.7 M3 +115.9 M4 -113.3 | up: M1 M3
+  31.54 roll   -0.4 pitch   +0.7 | avg 1277 us | M1 +123.1 M2 -125.8 M3 +129.2 M4 -126.5 | up: M1 M3
+  31.64 roll   -0.3 pitch   +0.7 | avg 1295 us | M1 +142.1 M2 -139.9 M3 +142.9 M4 -145.0 | up: M1 M3
+  31.75 roll   -0.3 pitch   +0.6 | avg 1276 us | M1 +123.1 M2 -125.0 M3 +127.9 M4 -126.0 | up: M1 M3
+  31.85 roll   -0.3 pitch   +0.6 | avg 1268 us | M1 +112.5 M2 -117.6 M3 +122.1 M4 -117.0 | up: M1 M3
+  31.96 roll   -0.3 pitch   +0.6 | avg 1280 us | M1 +127.3 M2 -128.2 M3 +130.5 M4 -129.6 | up: M1 M3
+  32.07 roll   -0.3 pitch   +0.6 | avg 1283 us | M1 +127.7 M2 -126.6 M3 +132.0 M4 -133.0 | up: M1 M3
+  32.18 roll   -0.3 pitch   +0.6 | avg 1288 us | M1 +138.1 M2 -138.5 M3 +138.2 M4 -137.8 | up: M1 M3
+  32.29 roll   -0.3 pitch   +0.6 | avg 1302 us | M1 +149.7 M2 -151.8 M3 +153.9 M4 -151.8 | up: M1 M3
+  32.34 roll   -0.3 pitch   +0.5 | avg 1288 us | M1 +134.0 M2 -135.2 M3 +139.6 M4 -138.3 | up: M1 M3
+  32.44 roll   -0.3 pitch   +0.4 | avg 1279 us | M1 +126.7 M2 -128.2 M3 +130.8 M4 -129.4 | up: M1 M3
+  32.55 roll   -0.2 pitch   +0.2 | avg 1284 us | M1 +132.3 M2 -134.1 M3 +132.7 M4 -130.9 | up: M1 M3
+  32.65 roll   -0.3 pitch   +0.1 | avg 1274 us | M1 +123.3 M2 -123.3 M3 +124.2 M4 -124.2 | up: M1 M3
+  32.75 roll   -0.4 pitch   +0.1 | avg 1283 us | M1 +133.7 M2 -131.9 M3 +131.4 M4 -133.2 | up: M1 M3
+  32.86 roll   -0.4 pitch   +0.2 | avg 1304 us | M1 +149.2 M2 -148.7 M3 +153.9 M4 -154.4 | up: M1 M3
+  32.96 roll   -0.3 pitch   +0.2 | avg 1320 us | M1 +169.6 M2 -168.9 M3 +169.8 M4 -170.5 | up: M1 M3
+  33.07 roll   -0.2 pitch   +0.2 | avg 1309 us | M1 +156.2 M2 -153.8 M3 +156.2 M4 -158.7 | up: M1 M3
+  33.17 roll   -0.3 pitch   +0.3 | avg 1315 us | M1 +162.5 M2 -162.3 M3 +165.0 M4 -165.2 | up: M1 M3
+  33.28 roll   -0.4 pitch   +0.3 | avg 1344 us | M1 +188.5 M2 -187.3 M3 +193.0 M4 -194.2 | up: M1 M3
+  33.39 roll   -0.1 pitch   +0.1 | avg 1350 us | M1 +196.5 M2 -200.3 M3 +203.5 M4 -199.7 | up: M1 M3
+  33.44 roll   -0.1 pitch   +0.1 | avg 1351 us | M1 +201.8 M2 -201.1 M3 +198.2 M4 -198.9 | up: M1 M3
+  33.54 roll   -0.0 pitch   +0.2 | avg 1332 us | M1 +182.3 M2 -181.0 M3 +181.1 M4 -182.4 | up: M1 M3
+  33.64 roll   -0.1 pitch   +0.2 | avg 1273 us | M1 +123.6 M2 -122.8 M3 +122.7 M4 -123.4 | up: M1 M3
+  33.75 roll   -0.2 pitch   +0.1 | avg 1216 us | M1  +64.3 M2  -66.0 M3  +67.3 M4  -65.6 | up: M1 M3
+  33.86 roll   -0.1 pitch   +0.2 | avg 1151 us | M1   -0.1 M2   +1.0 M3   +0.3 M4   -1.2 | up:
+  33.97 roll   +0.2 pitch   -0.1 | avg 1157 us | M1   +2.0 M2   +2.9 M3   -7.1 M4   +2.2 | up: M1 M2 M4
+  34.07 roll   +0.6 pitch   -0.6 | avg 1158 us | M1   +7.6 M2   -2.7 M3   -8.0 M4   +3.1 | up: M1 M4
+  34.18 roll   +0.6 pitch   -0.6 | avg 1151 us | M1   +0.8 M2   -1.0 M3   -0.5 M4   +0.7 | up:
+  34.29 roll   +0.4 pitch   -0.3 | avg 1152 us | M1   -1.7 M2   +0.9 M3   +0.4 M4   +0.4 | up:
+  34.34 roll   +0.1 pitch   -0.1 | avg 1151 us | M1   -0.1 M2   -0.8 M3   +2.3 M4   -1.5 | up: M3
+  34.45 roll   -0.0 pitch   +0.0 | avg 1151 us | M1   -0.2 M2   +0.7 M3   -0.8 M4   +0.4 | up:
+  34.56 roll   +0.1 pitch   -0.1 | avg 1154 us | M1   +2.6 M2   +0.6 M3   -3.8 M4   +0.6 | up: M1
+  34.66 roll   +0.3 pitch   -0.3 | avg 1154 us | M1   +3.4 M2   +0.1 M3   -3.6 M4   +0.1 | up: M1
+  34.77 roll   +0.4 pitch   -0.4 | avg 1153 us | M1   +2.6 M2   -0.1 M3   -2.6 M4   +0.1 | up: M1
+  34.88 roll   +0.4 pitch   -0.4 | avg 1151 us | M1   +1.2 M2   -0.0 M3   -1.3 M4   +0.2 | up:
+  34.99 roll   +0.3 pitch   -0.3 | avg 1150 us | M1   +0.2 M2   -0.2 M3   -0.2 M4   +0.1 | up:
+  35.04 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   -0.0 M2   -0.5 M3   +0.5 M4   +0.0 | up:
+  35.14 roll   +0.1 pitch   -0.1 | avg 1151 us | M1   +0.8 M2   -0.2 M3   -0.7 M4   +0.1 | up:
+  35.25 roll   +0.1 pitch   -0.2 | avg 1152 us | M1   +1.7 M2   -0.1 M3   -1.8 M4   +0.2 | up:
+  35.35 roll   +0.2 pitch   -0.3 | avg 1152 us | M1   +1.6 M2   -0.0 M3   -1.7 M4   +0.2 | up:
+  35.46 roll   +0.2 pitch   -0.3 | avg 1151 us | M1   +1.3 M2   +0.0 M3   -1.1 M4   -0.2 | up:
+  35.57 roll   +0.2 pitch   -0.3 | avg 1151 us | M1   +0.5 M2   +0.2 M3   -0.8 M4   +0.1 | up:
+  35.68 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   -0.1 M3   -0.7 M4   +0.1 | up:
+  35.78 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.9 M2   +0.0 M3   -1.2 M4   +0.3 | up:
+  35.89 roll   +0.2 pitch   -0.2 | avg 1152 us | M1   +1.5 M2   -0.2 M3   -1.5 M4   +0.3 | up:
+  35.94 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +1.4 M2   -0.2 M3   -1.5 M4   +0.3 | up:
+  36.04 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +1.0 M2   -0.3 M3   -1.1 M4   +0.4 | up:
+  36.15 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   -0.2 M3   -0.9 M4   +0.3 | up:
+  36.25 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   -0.0 M3   -1.0 M4   +0.3 | up:
+  36.36 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +1.0 M2   -0.1 M3   -0.9 M4   -0.0 | up:
+  36.46 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   +0.1 M3   -0.9 M4   +0.1 | up:
+  36.57 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +0.6 M2   +0.1 M3   -1.0 M4   +0.3 | up:
+  36.68 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +1.2 M2   -0.2 M3   -1.2 M4   +0.2 | up:
+  36.79 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +1.3 M2   -0.3 M3   -1.3 M4   +0.3 | up:
+  36.84 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +1.3 M2   -0.3 M3   -1.1 M4   +0.1 | up:
+  36.94 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +1.2 M2   -0.4 M3   -1.0 M4   +0.2 | up:
+  37.05 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.9 M2   -0.2 M3   -1.0 M4   +0.3 | up:
+  37.16 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   -0.1 M3   -1.1 M4   +0.3 | up:
+  37.26 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   -0.2 M3   -0.8 M4   +0.2 | up:
+  37.36 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   +0.0 M3   -1.0 M4   +0.3 | up:
+  37.47 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.0 M2   -0.0 M3   -1.2 M4   +0.2 | up:
+  37.57 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.0 M2   -0.1 M3   -1.1 M4   +0.3 | up:
+  37.68 roll   +0.2 pitch   -0.2 | avg 1151 us | M1   +1.2 M2   -0.3 M3   -1.2 M4   +0.2 | up:
+  37.74 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.3 M3   -1.2 M4   +0.4 | up:
+  37.84 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.3 M2   -0.5 M3   -1.0 M4   +0.2 | up:
+  37.94 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.0 M2   -0.3 M3   -1.1 M4   +0.4 | up:
+  38.05 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.4 M3   -0.9 M4   +0.2 | up:
+  38.16 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.6 M2   -0.2 M3   -0.8 M4   +0.4 | up:
+  38.27 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   -0.1 M3   -0.9 M4   +0.2 | up:
+  38.37 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   +0.1 M3   -1.1 M4   +0.3 | up:
+  38.48 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.9 M2   -0.2 M3   -0.8 M4   +0.0 | up:
+  38.54 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.0 M2   -0.1 M3   -0.9 M4   +0.0 | up:
+  38.64 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.2 M3   -1.3 M4   +0.3 | up:
+  38.74 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.4 M2   -0.4 M3   -1.3 M4   +0.3 | up:
+  38.85 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.3 M3   -1.2 M4   +0.4 | up:
+  38.96 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.2 M2   -0.5 M3   -0.8 M4   +0.1 | up:
+  39.07 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   +0.1 M3   -0.8 M4   -0.0 | up:
+  39.17 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   -0.0 M3   -0.9 M4   +0.3 | up:
+  39.28 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.5 M2   -0.1 M3   -0.6 M4   +0.2 | up:
+  39.38 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   +0.0 M3   -0.9 M4   +0.1 | up:
+  39.49 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.3 M3   -0.9 M4   +0.1 | up:
+  39.54 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.3 M2   -0.3 M3   -1.1 M4   +0.1 | up:
+  39.64 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.3 M2   -0.5 M3   -1.0 M4   +0.1 | up:
+  39.74 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.3 M2   -0.4 M3   -1.0 M4   +0.1 | up:
+  39.85 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.5 M3   -0.9 M4   +0.3 | up:
+  39.95 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   -0.4 M3   -0.9 M4   +0.5 | up:
+  40.05 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   -0.4 M3   -0.7 M4   +0.3 | up:
+  40.16 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   -0.2 M3   -0.6 M4   +0.1 | up:
+  40.27 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   +0.1 M3   -0.9 M4   +0.1 | up:
+  40.37 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.6 M2   +0.1 M3   -1.0 M4   +0.2 | up:
+  40.49 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   +0.0 M3   -0.9 M4   +0.2 | up:
+  40.54 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.2 M3   -1.3 M4   +0.4 | up:
+  40.64 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.4 M3   -1.1 M4   +0.4 | up:
+  40.75 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.2 M3   -1.3 M4   +0.4 | up:
+  40.85 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.2 M2   -0.4 M3   -1.0 M4   +0.3 | up:
+  40.96 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.1 M2   -0.5 M3   -0.8 M4   +0.2 | up:
+  41.07 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   -0.2 M3   -0.8 M4   +0.2 | up:
+  41.17 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   -0.0 M3   -0.9 M4   +0.2 | up:
+  41.28 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   -0.0 M3   -0.8 M4   +0.1 | up:
+  41.38 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.9 M2   -0.1 M3   -0.9 M4   +0.0 | up:
+  41.43 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.2 M2   -0.3 M3   -1.1 M4   +0.2 | up:
+  41.54 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.2 M2   -0.2 M3   -1.3 M4   +0.2 | up:
+  41.65 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.3 M2   -0.4 M3   -1.2 M4   +0.3 | up:
+  41.76 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +1.3 M2   -0.5 M3   -1.2 M4   +0.3 | up:
+  41.86 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.9 M2   -0.3 M3   -1.0 M4   +0.4 | up:
+  41.97 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.8 M2   -0.3 M3   -0.8 M4   +0.3 | up:
+  42.08 roll   +0.1 pitch   -0.2 | avg 1151 us | M1   +0.7 M2   -0.1 M3   -0.9 M4   +0.3 | up:

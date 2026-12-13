@@ -20,6 +20,9 @@ typedef struct {
     float acc_used;              // samples in the period that passed the 1 g gate (0..FLIGHTLOG_MS)
     float i2_roll, i2_pitch;     // deg, IMU2 fused attitude (level trim applied)
     float baro_cm;               // cm above the pressure measured while disarmed (DPS310)
+    float alt_cm, vz_cms;        // fused height and climb rate (accelerometer + baro)
+    float alt_tgt_cm, alt_dthr_us; // hold target and the collective it adds
+    float alt_hold;              // 0 off, 1 holding, 2 handing back
 } fl_extra_t;
 
 void flightlog_clear(void);
@@ -44,7 +47,7 @@ void flightlog_raw_dump_start(void);
 // 250 Hz, each sample the mean of 4 samples at 1 kHz. Holds the inputs (motor pulses, torque
 // commands, setpoints) next to the responses (gyro, accelerometer). Printed with `k`.
 #define IDCAP_DIV   4u
-#define IDCAP_LEN   5000u
+#define IDCAP_LEN   1500u
 void flightlog_idcap_clear(void);
 // Call every millisecond with the raw (bias removed) gyro, the accelerometer, the stick collective
 // in us, the motor pulses sent and the controller output.
