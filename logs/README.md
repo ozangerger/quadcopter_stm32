@@ -1,7 +1,7 @@
 # Logs from the quadcopter
 
 Pulled over USB after each run (console keys `l`, `k`, `g`); the board keeps them in RAM only.
-Columns are described in [../docs/flight_log.md](../docs/flight_log.md); later flights have more columns.
+Flights from 30 on come from the SD card (`scripts/sdpull.py`). Columns are described in [../docs/flight_log.md](../docs/flight_log.md); later flights have more columns.
 The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 
 | Flight | File | ms per sample | Length | Battery V | Ended by | What was tested |
@@ -35,6 +35,7 @@ The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 | 27 | `flight_27.csv` | 20 | 70 s | 11.99 → 11.59 | SwA | integrator anti-windup, a 70 s flight |
 | 28 | `flight_28.csv` | 20 | 59 s | 11.83 → 11.43 | SwA | barometer height logged, a climb to 2.1 m in a 59 s flight |
 | 29 | `flight_29.csv` | 20 | 77 s | 11.71 → 11.26 | SwA | first altitude hold, 23 s in hold between 1.0 and 2.1 m |
+| 30 | `flight_30.csv` | 4 | 50 s | 12.52 → 12.28 | SwA | first SD card log (250 Hz, remote channels); reworked altitude hold, 19 s in hold |
 
 ## High-rate captures
 

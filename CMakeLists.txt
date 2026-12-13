@@ -12,7 +12,7 @@ project(quadcopter C ASM)
 set(TP ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 set(TUSB ${TP}/tinyusb/src)
 
-if(NOT EXISTS ${TP}/tinyusb)
+if(NOT EXISTS ${TP}/tinyusb OR NOT EXISTS ${TP}/fatfs)
   message(FATAL_ERROR "third_party/ is missing: run scripts/fetch_deps.sh")
 endif()
 
@@ -34,6 +34,10 @@ add_executable(fw.elf
   src/drivers/i2c.c
   src/drivers/baro.c
   src/drivers/sdmmc.c
+  src/storage/diskio.c
+  src/storage/sdlog.c
+  src/storage/sdxfer.c
+  ${TP}/fatfs/source/ff.c
   src/drivers/icm426xx.c
   src/drivers/ibus.c
   src/drivers/motors.c
@@ -57,6 +61,8 @@ add_executable(fw.elf
 target_include_directories(fw.elf PRIVATE
   src
   src/usb
+  src/storage
+  ${TP}/fatfs/source
   ${TP}/cmsis_core/Include
   ${TP}/cmsis_device_h7/Include
   ${TUSB}

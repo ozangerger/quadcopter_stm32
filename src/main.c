@@ -34,6 +34,8 @@
 #include "drivers/vbat.h"
 #include "drivers/baro.h"
 #include "drivers/sdmmc.h"
+#include "storage/sdlog.h"
+#include "storage/sdxfer.h"
 #include "fault.h"
 #include "rig.h"
 #include "flightlog.h"
@@ -143,6 +145,7 @@ static controller_t ctrl;
 static ctrl_out_t   ctrl_out;
 static uint32_t     ctrl_ms;       // millis() of the last controller step
 static uint16_t     motor_cmd[4] = { MOTOR_MIN_US, MOTOR_MIN_US, MOTOR_MIN_US, MOTOR_MIN_US };
+static fl_extra_t   log_extra;     // diagnostics of the last 20 ms, for both logs
 #define CTRL_STALE_MS 20u
 #define ATT_KP 1.0f   // Mahony accel gain: ~1 s tilt correction time constant
 static out_mode_t mode = MODE_BODY;
@@ -215,6 +218,7 @@ static void print_status(void)
                        imus[i].ok ? "OK" : "FAIL");
     }
     cal_print_status();
+    console_printf("  SD log: %s\r\n", sdlog_status());
     console_printf("  battery %.2f V (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
     console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  u baro  s sd card  l flight log  g raw capture  k id capture  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
@@ -416,13 +420,17 @@ static void print_baro(void)
                    baro_dbg.raw[5], baro_dbg.raw[6], baro_dbg.raw[7], baro_dbg.raw[8]);
 }
 
-// ---- microSD probe (key s, disarmed only): identify the card and look at its first sector.
+// ---- microSD (key s, disarmed only): restart the logger, then show the card and its first sector.
 static uint8_t sd_buf[512] __attribute__((aligned(4)));
 static void sd_probe(void)
 {
     console_printf("SD: starting...\r\n");
-    if (!sd_init()) { console_printf("SD: FAILED at %s\r\n", sd_error()); return; }
+    watchdog_feed();
+    sdlog_prepare();
+    motors_heartbeat();                             // the loop stood still on purpose
+    console_printf("SD log: %s\r\n", sdlog_status());
     const sd_card_t *c = sd_card();
+    if (!c->ok) { console_printf("SD: FAILED at %s\r\n", sd_error()); return; }
     console_printf("SD: ok, %s, %lu sectors = %lu MB, OCR %08lx, RCA %04lx, CID %02x%02x%02x%02x%02x%02x%02x%02x...\r\n",
                    c->sdhc ? "SDHC/SDXC" : "SDSC", (unsigned long)c->sectors, (unsigned long)(c->sectors / 2048),
                    (unsigned long)c->ocr, (unsigned long)c->rca, c->cid[0], c->cid[1], c->cid[2], c->cid[3],
@@ -481,14 +489,54 @@ static void controller_step(const float gyro_dps[3])
     static uint32_t fl_tick;
     if (++fl_tick >= FLIGHTLOG_MS) {
         fl_tick = 0;
-        fl_extra_t fx = facc_take(tr, tp);
+        log_extra = facc_take(tr, tp);
         if (arming_armed() && sticks.throttle > 0)          // not while armed but idle
-            flightlog_add(r - tr, p - tp, gyro_dps, &ctrl_out, thr_us, motor_cmd, battery_volts(), &fx);
+            flightlog_add(r - tr, p - tp, gyro_dps, &ctrl_out, thr_us, motor_cmd, battery_volts(), &log_extra);
     }
     if (rig_active() && arming_armed() && sticks.throttle > 0 && ++log_tick >= RIG_LOG_MS) {
         log_tick = 0;
         unsigned a = rig_axis_index();
         rig_log_add(&ctrl_out, a ? p - tp : r - tr, gyro_dps[a], thr_us);
+    }
+}
+
+// SD card log: the whole armed time, stick low included. `gyro` is notch filtered (as the
+// controller sees it), `raw_gyro` and `accel` are only bias corrected.
+static void sd_log_step(const float gyro[3], const float raw_gyro[3], const float accel[3])
+{
+    if (!sdlog_accumulate(raw_gyro, accel)) return;
+    float r, p, y, tr, tp;
+    attitude_euler_deg(&att, &r, &p, &y);
+    cal_level_trim(&tr, &tp);
+    fl_sample_t s;
+    flightlog_pack(&s, r - tr, p - tp, gyro, &ctrl_out, raw_thr_us, motor_cmd, battery_volts(), &log_extra);
+    ibus_state_t rc;
+    ibus_get(&rc);
+    sdlog_extra_t x = { .link = ibus_link_ok(&rc, millis()), .yaw = (int16_t)(y * 10.0f) };
+    for (unsigned i = 0; i < SDLOG_RC_CH; i++) x.rc[i] = rc.ch[i];
+    sdlog_push(&s, &x, millis());
+}
+
+// Opens and ends the SD log with arming; once disarmed, closes the file and prepares the next.
+static void sd_log_update(uint32_t now)
+{
+    static bool was;
+    bool armed = arming_armed();
+    if (armed && !was) {
+        sdlog_info_t info = { .period_ms = SDLOG_DIV, .angle_p = ctrl.gains.angle_p };
+        for (int i = 0; i < 3; i++) {
+            info.kp[i] = ctrl.gains.kp[i]; info.ki[i] = ctrl.gains.ki[i]; info.kd[i] = ctrl.gains.kd[i];
+        }
+        cal_level_trim(&info.trim_roll, &info.trim_pitch);
+        sdlog_start(&info, now);
+    }
+    if (!armed && was) sdlog_stop(arming_last_disarm(), now);
+    was = armed;
+    if (!armed && !sdxfer_active() && sdlog_close_due(now)) {     // closing remounts the card
+        watchdog_feed();
+        sdlog_prepare();                            // blocks; motors are off
+        motors_heartbeat();
+        console_printf("SD log: %s\r\n", sdlog_status());
     }
 }
 
@@ -705,6 +753,7 @@ static void handle_key(int c)
 {
     static unsigned dfu_pos, mot_pos, cal_pos, rig_pos;
     if (escal_key(c)) return;                 // calibration owns the keyboard while it runs
+    if (sdxfer_key(c, arming_armed())) { mode = MODE_PAUSE; return; }   // @L, @G: SD logs over USB
     if (seq_step("DFU!", &dfu_pos, c)) {
         arming_disarm("bootloader");
         motors_enable(false);
@@ -784,6 +833,8 @@ static void reboot_to_bootloader(void)
     RCC->AHB1RSTR |= RCC_AHB1RSTR_USB2OTGFSRST;  RCC->AHB1RSTR &= ~RCC_AHB1RSTR_USB2OTGFSRST;
     RCC->APB2RSTR |= RCC_APB2RSTR_SPI1RST | RCC_APB2RSTR_SPI4RST;
     RCC->APB2RSTR &= ~(RCC_APB2RSTR_SPI1RST | RCC_APB2RSTR_SPI4RST);
+    RCC->AHB3RSTR |= RCC_AHB3RSTR_SDMMC1RST;     RCC->AHB3RSTR &= ~RCC_AHB3RSTR_SDMMC1RST;
+    RCC->AHB3ENR &= ~RCC_AHB3ENR_SDMMC1EN;
     RCC->AHB1ENR &= ~RCC_AHB1ENR_USB2OTGFSEN;
     RCC->APB2ENR &= ~(RCC_APB2ENR_SPI1EN | RCC_APB2ENR_SPI4EN);
 
@@ -895,6 +946,7 @@ int main(void)
     if (watchdog_take_bootloader_request()) reboot_to_bootloader();
     if (!fault_safe_mode()) imus_init();
     baro_init();
+    if (!fault_safe_mode()) sdlog_prepare();      // before the gyro calibration: it blocks
     bool imu_ok[NUM_IMUS] = { imus[0].ok, imus[1].ok };
     cal_boot_start(imu_ok);
     attitude_init(&att, ATT_KP);
@@ -925,6 +977,8 @@ int main(void)
         if (c >= 0) handle_key(c);
 
         baro_task(millis());                              // every pass: the I2C bytes need quick service
+        sdlog_poll(millis());
+        sdxfer_poll(console_connected(), arming_armed());
         uint32_t now = millis();
         if (now == last_ms) continue;
         last_ms = now;
@@ -969,6 +1023,7 @@ int main(void)
                     for (int k = 0; k < 3; k++) acc_body_g[k] = s.accel_g[k];
                     if (raw_cap) flightlog_raw_add(g, s.accel_g, raw_thr_us, gn[1]);
                     controller_step(gn);
+                    sd_log_step(gn, g, s.accel_g);
                     if (raw_cap) flightlog_idcap_add(g, s.accel_g, raw_thr_us, motor_cmd, &ctrl_out);
                 }
                 if (i == 1 && cal_gyro_ready(1)) {       // IMU2: log-only second opinion
@@ -994,6 +1049,7 @@ int main(void)
         rig_dump_tick();
         flightlog_dump_tick();
         flight_outputs_update(now, stalled);
+        sd_log_update(now);
 
         if ((mode == MODE_BODY || mode == MODE_RAW) && now - last_print >= 100) {
             last_print = now;

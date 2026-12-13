@@ -25,6 +25,33 @@ typedef struct {
     float alt_hold;              // 0 off, 1 holding, 2 handing back
 } fl_extra_t;
 
+// One logged sample, as integers. The SD log (storage/sdlog.h) stores the same fields; keep
+// scripts/sdlog2csv.py in step with this struct.
+typedef struct {
+    int16_t roll, pitch;            // 0.1 deg
+    int16_t sp_roll, sp_pitch;      // 0.1 deg, angle wanted
+    int16_t gyro_r, gyro_p;         // 0.1 deg/s, raw (bias removed)
+    int16_t rate_r, rate_p;         // 0.1 deg/s, filtered
+    int16_t tq_r, tq_p;             // 0.1 us per motor, controller output
+    int16_t gyro_z, sp_z, rate_z;   // 0.1 deg/s: raw, wanted and filtered yaw rate
+    int16_t tq_y;                   // 0.1 us per motor, yaw output
+    int16_t int_r, int_p, int_y;    // 0.1 us per motor, integrator part of the output
+    int16_t thr;                    // us, average throttle request
+    int16_t m[4];                   // us, M1..M4
+    int16_t vbat;                   // 0.01 V
+    int16_t acc_roll, acc_pitch;    // 0.1 deg, accel only
+    int16_t acc_norm;               // mg
+    int16_t acc_vib;                // 0.1 mg, std of |accel|
+    int16_t acc_used;               // samples per log period that passed the 1 g gate (0..FLIGHTLOG_MS)
+    int16_t i2_roll, i2_pitch;      // 0.1 deg, IMU2
+    int16_t baro_cm;                // cm above the disarmed pressure
+    int16_t alt_cm, vz_cms, alt_tgt_cm, alt_dthr, alt_hold;
+} fl_sample_t;
+
+void flightlog_pack(fl_sample_t *s, float roll_deg, float pitch_deg, const float gyro_dps[3],
+                    const ctrl_out_t *o, float thr_us, const uint16_t motor_us[4], float vbat,
+                    const fl_extra_t *x);
+
 void flightlog_clear(void);
 // roll/pitch in degrees (level trim applied), gyro in deg/s, thr_us = average
 // throttle request, motor_us = the pulses sent to M1..M4.

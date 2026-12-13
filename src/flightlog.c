@@ -4,29 +4,9 @@
 #define RAD2DEG        57.29578f
 #define LINES_PER_TICK 3
 
-typedef struct {
-    int16_t roll, pitch;            // 0.1 deg
-    int16_t sp_roll, sp_pitch;      // 0.1 deg, angle wanted
-    int16_t gyro_r, gyro_p;         // 0.1 deg/s, raw (bias removed)
-    int16_t rate_r, rate_p;         // 0.1 deg/s, filtered
-    int16_t tq_r, tq_p;             // 0.1 us per motor, controller output
-    int16_t gyro_z, sp_z, rate_z;   // 0.1 deg/s: raw, wanted and filtered yaw rate
-    int16_t tq_y;                   // 0.1 us per motor, yaw output
-    int16_t int_r, int_p, int_y;    // 0.1 us per motor, integrator part of the output
-    int16_t thr;                    // us, average throttle request
-    int16_t m[4];                   // us, M1..M4
-    int16_t vbat;                   // 0.01 V
-    int16_t acc_roll, acc_pitch;    // 0.1 deg, accel only
-    int16_t acc_norm;               // mg
-    int16_t acc_vib;                // 0.1 mg, std of |accel|
-    int16_t acc_used;               // samples per log period that passed the 1 g gate (0..FLIGHTLOG_MS)
-    int16_t i2_roll, i2_pitch;      // 0.1 deg, IMU2
-    int16_t baro_cm;                // cm above the disarmed pressure
-    int16_t alt_cm, vz_cms, alt_tgt_cm, alt_dthr, alt_hold;
-} sample_t;
 
 // AXI SRAM (see the linker script): DTCM is nearly full, and no DMA touches this.
-static sample_t buf[FLIGHTLOG_LEN] __attribute__((section(".ram_d1")));
+static fl_sample_t buf[FLIGHTLOG_LEN] __attribute__((section(".ram_d1")));
 static unsigned next, count;
 static unsigned dump_pos, dump_left;
 
@@ -120,11 +100,10 @@ void flightlog_idcap_dump_start(void)
     if (!icount) console_printf("I end\r\n");
 }
 
-void flightlog_add(float roll_deg, float pitch_deg, const float gyro_dps[3],
-                   const ctrl_out_t *o, float thr_us, const uint16_t motor_us[4], float vbat,
-                   const fl_extra_t *x)
+void flightlog_pack(fl_sample_t *s, float roll_deg, float pitch_deg, const float gyro_dps[3],
+                    const ctrl_out_t *o, float thr_us, const uint16_t motor_us[4], float vbat,
+                    const fl_extra_t *x)
 {
-    sample_t *s = &buf[next];
     s->roll     = i16(roll_deg * 10);
     s->pitch    = i16(pitch_deg * 10);
     s->sp_roll  = i16(o->angle_sp[0] * RAD2DEG * 10);
@@ -158,6 +137,13 @@ void flightlog_add(float roll_deg, float pitch_deg, const float gyro_dps[3],
     s->alt_tgt_cm = i16(x->alt_tgt_cm);
     s->alt_dthr  = i16(x->alt_dthr_us * 10);
     s->alt_hold  = i16(x->alt_hold);
+}
+
+void flightlog_add(float roll_deg, float pitch_deg, const float gyro_dps[3],
+                   const ctrl_out_t *o, float thr_us, const uint16_t motor_us[4], float vbat,
+                   const fl_extra_t *x)
+{
+    flightlog_pack(&buf[next], roll_deg, pitch_deg, gyro_dps, o, thr_us, motor_us, vbat, x);
     next = (next + 1) % FLIGHTLOG_LEN;
     if (count < FLIGHTLOG_LEN) count++;
 }
@@ -195,7 +181,7 @@ void flightlog_dump_tick(void)
         if (--idump_left == 0) console_printf("I end\r\n");
     }
     for (int n = 0; n < LINES_PER_TICK && dump_left; n++) {
-        const sample_t *s = &buf[dump_pos];
+        const fl_sample_t *s = &buf[dump_pos];
         console_printf("F,%u,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%d,%d,%d,%d,%d,%.2f,%.1f,%.1f,%d,%.1f,%d,%.1f,%.1f,%d,%d,%d,%d,%.1f,%d\r\n",
                        (count - dump_left) * FLIGHTLOG_MS,
                        s->roll / 10.0f, s->pitch / 10.0f, s->sp_roll / 10.0f, s->sp_pitch / 10.0f,

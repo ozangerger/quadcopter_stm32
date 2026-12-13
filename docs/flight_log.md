@@ -75,3 +75,73 @@ only. The raw 1 kHz capture (`g`) is now 2 s (2048 samples) to make room.
 Test: hover tethered at 0.5–1 m for 3 s with the sticks centred, then 5 quick roll snaps of
 about ±8° (hold about 1 s, rest 1–2 s), then 5 pitch snaps, then disarm within a few seconds.
 A second flight for the collective: hover, then 3 small throttle bumps of about 10 µs.
+
+## SD card log
+
+Automatic: there is nothing to type. Code: [src/storage/sdlog.c](../src/storage/sdlog.c). The card
+needs a FAT32 partition with an MBR table (on a Mac: MS-DOS (FAT), Master Boot Record).
+
+| When | What the board does |
+|---|---|
+| Power-up | mounts the card, pre-allocates `LOGnnnn.BIN` (64 MB, contiguous), test-writes it |
+| Armed | 250 records per second to that file, throttle stick low included |
+| 1 s after disarm | cuts the file to its length and prepares the next one |
+
+One file per arming, at most 33 minutes. Bench armings make files too. A prepared file that was
+never used is reused at the next power-up. Old logs are never deleted.
+
+**Check before flying:** key `h` or `s` shows `SD log: ready, next LOGnnnn.BIN`, or why it is off.
+Without a card or after an error the quad flies as before, with no SD log; nothing on the LEDs
+says so. The RAM log (`l`) works as before either way.
+
+A record holds the columns of `l`, plus `gx_dps`, `gy_dps`, `gz_dps` (unfiltered, bias removed)
+and `ax_mg`, `ay_mg`, `az_mg`, each the mean of the 4 samples in the record. The attitude
+diagnostics (`acc_*`, `i2_*`, `baro_cm`, `alt_*`) change every 20 ms. `ms` is the time since
+arming. The file also holds the gains, the level trim and why the run ended.
+
+Format version 2 also records the receiver channels as received (`rc_roll`, `rc_pitch`, `rc_thr`,
+`rc_yaw`, `rc_swa` = arm, `rc_swc` = calibration, `rc_swb` = altitude hold, `rc_ch8`..`rc_ch10`),
+`rc_ok` (link up) and `yaw` (deg, drifts). Version 1 files lack these.
+
+**Reading it over USB:** plug the board in, disarmed, close any serial terminal, then
+
+```sh
+scripts/sdpull.py                  # needs pyserial; on the Mac: .venv-tools/bin/python scripts/sdpull.py
+```
+
+It fetches the logs not fetched before into `logs/sd/` and writes `logs/flight_NN.csv`, one per
+arming (`--min-seconds 5` makes no CSV for short bench runs). Arming or a key press stops a
+transfer; run it again.
+
+**Or with a card reader:** power the board off, move the card to the computer, then
+`scripts/sdlog2csv.py /Volumes/FLIGHT/LOG0001.BIN`.
+
+**Power lost while armed** (or right after, before the file is cut): the file stays 64 MB. The
+converter reads up to the last good record; about 0.2 s before the cut is missing.
+
+In flight the loop only copies records into a 32 KB ring; blocks go to the card by DMA, and the
+loop never waits. A card that stalls for more than about 1 s loses records (the converter counts
+them). A write that fails stops the log until the next file.
+
+Test on a PC (logger, FatFs and converter against a disk image): `tests/sdlog/run.sh`.
+
+## Replaying a log (PlotJuggler)
+
+```sh
+scripts/log2plot.py                        # newest logs/flight_NN.csv
+scripts/log2plot.py logs/flight_29.csv     # or a chosen one; `k` and `g` captures work too
+```
+
+It writes `logs/plot/<name>.csv` (time in seconds, no comment lines) and `<name>.xml`, and prints
+the command to open them:
+
+```sh
+ros2 run plotjuggler plotjuggler -l logs/plot/flight_29.xml
+```
+
+Tabs: attitude against setpoint, remote sticks and switches, motors and torques, gyro and
+accelerometer, battery and height. Plots for columns a log does not have are left out. Use the time
+slider or the play button at the bottom to step through the flight.
+
+The tabs come from [scripts/plotjuggler.xml](../scripts/plotjuggler.xml) (PlotJuggler 3 format,
+checked with 3.17.2; not tried with PlotJuggler 4). To change them, edit that file.

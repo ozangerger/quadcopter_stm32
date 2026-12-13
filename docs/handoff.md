@@ -1,6 +1,7 @@
 # Handoff: where things stand (2026-12-13)
 
 Read this first, then [control.md](control.md), [flight_log.md](flight_log.md) and [hardware.md](hardware.md).
+Current priority: [stabilization_plan.md](stabilization_plan.md).
 
 ## State
 
@@ -24,54 +25,29 @@ Read this first, then [control.md](control.md), [flight_log.md](flight_log.md) a
   1700 µs, engages only above 0.80 m, stick commands climb rate. Flight 29 was the first test
   (23 s in hold): smooth, but slow to reach the target, the target crept, and handing back made
   it sink 1.1 m/s. Fixed in the build flashed afterwards (integrator 25, dead band ±80 µs,
-  3 s hand-back); that version has not flown yet. Try it next.
+  3 s hand-back); that version flew in flight 30 (19 s, 9 cm rms from the target).
 - Lidar: two Pololu VL53L1X (POL3415) ordered, arriving about 3 days after 2026-12-12. Plan: it
   replaces the baro as the height reference below 4 m. Needs the SDA/SCL pad pins of this
   board (not confirmed; the baro uses I2C2 PB10/PB11).
 
-## SD card logging (in progress)
+## SD card logging (works on the bench, not yet flown)
 
-### Done
-
-- Stage 1, checked on the bench 2026-12-13: src/drivers/sdmmc.c identifies the card and reads
-  single sectors by polling (console key `s`, disarmed only; nothing runs at boot or in flight).
-- Card: 15.2 GB SDHC, 31116288 sectors, 4-bit bus at 25 MHz (kernel clock PLL1Q 100 MHz), pins
-  PC8–PC11 data, PC12 clock, PD2 command (AF12). Insert or remove it with the board unpowered.
-- The card still has the Raspberry Pi layout (partition 1 FAT32 512 MB, partition 2 ext4).
-- There is **no write function yet**, and no error recovery after a failed transfer.
-
-### Next steps, in order
-
-1. **Reformat the card (user, on the Mac; erases everything on it).** `diskutil list`, identify
-   the external 15.5 GB disk by size and name, then
-   `diskutil eraseDisk FAT32 FLIGHT MBR /dev/diskN`, eject, put it back in the board. Check
-   with key `s`: signature 55aa, partition 1 type 0b or 0c, partition 2 type 00.
-2. **Stage 2, files.**
-   - Add `sd_write_block` (CMD24, then wait for the card to stop being busy) and multi-block
-     write (CMD25 + CMD12) to sdmmc.c. Test with write, read back, compare on a scratch sector
-     inside a test file, not on raw sectors.
-   - Add FatFs (elm-chan.org, R0.15 or later, pinned in scripts/fetch_deps.sh), with a
-     `diskio.c` on top of sdmmc.c. Set `FF_USE_EXPAND 1`.
-   - Console command (disarmed only): mount, write a test file, read it back, list the root.
-   - Done when the Mac can open that file.
-3. **Stage 3, recording in flight.** The 1 kHz loop must never wait for the card.
-   - While disarmed: create `LOGnnnn.BIN`, pre-allocate it contiguous with `f_expand` (64 MB),
-     note its first sector.
-   - Armed: the loop only puts binary records into a RAM ring; a state machine in the main loop
-     sends full blocks to the card with the SDMMC internal DMA and polls for completion. No FatFs
-     calls while armed.
-   - At disarm: flush the last block, then `f_lseek` + `f_truncate` to the real length, and
-     prepare the next file.
-   - Rate 250 Hz, same fields as the RAM flight log (about 90 bytes, 23 kB/s). Give each record a
-     magic word and a sequence number, so a file left untrimmed by a power cut can still be read.
-   - Ring of at least 32 kB (about 1.4 s of card stall). Put it in AXI SRAM (`.ram_d1`): the DMA
-     cannot use DTCM. About 80 kB is free there; the D-cache is off, so no cache maintenance.
-     Count dropped records.
-   - Keep the RAM flight log and `l` as they are, as the fallback.
-   - Bench test first: props off, arm, run for minutes, check for dropped records and that the
-     control loop timing is unchanged.
-4. **Stage 4, converter.** A Python script that turns `LOGnnnn.BIN` into a CSV with the same
-   column names as `l`, saved in logs/ under the next flight number.
+- Automatic log, one file per arming, 250 Hz: [flight_log.md](flight_log.md), "SD card log".
+  Code in src/storage/, write support in src/drivers/sdmmc.c, FatFs R0.15 fetched by
+  scripts/fetch_deps.sh (run it again on other machines).
+- Download over USB: `scripts/sdpull.py` (about 1 MB/s). PC test: tests/sdlog/run.sh.
+- Bench check passed 2026-12-13, motors at idle, props off: 85 s armed, 0 records lost, every
+  record 4 ms apart (no missed control ticks), values agree with the RAM log
+  (logs/bench/sdlog_bench1_ram.txt, logs/sd/LOG0001_0027e119.BIN).
+- Replay: scripts/log2plot.py + PlotJuggler ([flight_log.md](flight_log.md), "Replaying a log").
+- Flight 30 (2026-12-13) is the first flight logged to the card (record version 2): 50 s, 0
+  records lost, no missed control ticks. The reworked altitude hold flew for 19 s in it, 9 cm rms
+  from the target by the board's own height estimate.
+- Open: the power-loss test (battery only, USB unplugged, pull the battery while armed). In the field nothing shows whether logging is on (no LED pattern).
+- Card: SanDisk Ultra 32 GB (62333952 sectors, one FAT32 partition, type 0b), pins PC8–PC11
+  data, PC12 clock, PD2 command (AF12). Insert or remove it with the board unpowered.
+- Known: AXI SRAM is 91% full (the RAM logs take most of it); they can shrink once the SD log is
+  trusted.
 
 ## Logs
 

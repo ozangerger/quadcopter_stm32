@@ -1,0 +1,199 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- PlotJuggler 3 layout for the logs from scripts/log2plot.py. -->
+<root>
+ <tabbed_widget name="Main Window" parent="main_window">
+  <Tab tab_name="Attitude" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="4" sizes="0.2500;0.2500;0.2500;0.2500">
+     <DockArea name="roll, sp_roll">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="roll" color="#1f77b4"/>
+       <curve name="sp_roll" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="pitch, sp_pitch">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="pitch" color="#1f77b4"/>
+       <curve name="sp_pitch" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="gyro_z, sp_z">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="gyro_z" color="#1f77b4"/>
+       <curve name="sp_z" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="yaw">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="yaw" color="#1f77b4"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="Remote" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="4" sizes="0.2500;0.2500;0.2500;0.2500">
+     <DockArea name="rc_roll, rc_pitch, rc_yaw">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="rc_roll" color="#1f77b4"/>
+       <curve name="rc_pitch" color="#d62728"/>
+       <curve name="rc_yaw" color="#1ac938"/>
+      </plot>
+     </DockArea>
+     <DockArea name="rc_thr, thr_us">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="rc_thr" color="#1f77b4"/>
+       <curve name="thr_us" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="rc_swa, rc_swb, rc_swc">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="rc_swa" color="#1f77b4"/>
+       <curve name="rc_swb" color="#d62728"/>
+       <curve name="rc_swc" color="#1ac938"/>
+      </plot>
+     </DockArea>
+     <DockArea name="rc_ok, alt_hold">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="rc_ok" color="#1f77b4"/>
+       <curve name="alt_hold" color="#d62728"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="Motors" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="3" sizes="0.3333;0.3333;0.3333">
+     <DockArea name="m1, m2, m3, m4, thr_us">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="m1" color="#1f77b4"/>
+       <curve name="m2" color="#d62728"/>
+       <curve name="m3" color="#1ac938"/>
+       <curve name="m4" color="#ff7f0e"/>
+       <curve name="thr_us" color="#9467bd"/>
+      </plot>
+     </DockArea>
+     <DockArea name="tq_r_us, tq_p_us, tq_y_us">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="tq_r_us" color="#1f77b4"/>
+       <curve name="tq_p_us" color="#d62728"/>
+       <curve name="tq_y_us" color="#1ac938"/>
+      </plot>
+     </DockArea>
+     <DockArea name="int_r_us, int_p_us, int_y_us">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="int_r_us" color="#1f77b4"/>
+       <curve name="int_p_us" color="#d62728"/>
+       <curve name="int_y_us" color="#1ac938"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="IMU" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="4" sizes="0.2500;0.2500;0.2500;0.2500">
+     <DockArea name="gx_dps, gy_dps, gz_dps">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="gx_dps" color="#1f77b4"/>
+       <curve name="gy_dps" color="#d62728"/>
+       <curve name="gz_dps" color="#1ac938"/>
+      </plot>
+     </DockArea>
+     <DockArea name="ax_mg, ay_mg">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="ax_mg" color="#1f77b4"/>
+       <curve name="ay_mg" color="#d62728"/>
+      </plot>
+     </DockArea>
+     <DockArea name="az_mg">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="az_mg" color="#1f77b4"/>
+      </plot>
+     </DockArea>
+     <DockArea name="acc_vib_mg">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="acc_vib_mg" color="#1f77b4"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <Tab tab_name="Power and height" containers="1">
+   <Container>
+    <DockSplitter orientation="-" count="4" sizes="0.2500;0.2500;0.2500;0.2500">
+     <DockArea name="vbat">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="vbat" color="#1f77b4"/>
+      </plot>
+     </DockArea>
+     <DockArea name="alt_cm, alt_tgt_cm, baro_cm">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="alt_cm" color="#1f77b4"/>
+       <curve name="alt_tgt_cm" color="#d62728"/>
+       <curve name="baro_cm" color="#1ac938"/>
+      </plot>
+     </DockArea>
+     <DockArea name="vz_cms">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="vz_cms" color="#1f77b4"/>
+      </plot>
+     </DockArea>
+     <DockArea name="alt_dthr_us, alt_hold">
+      <plot mode="TimeSeries" flip_x="false" flip_y="false" line_width="1.0" style="Lines">
+       <range left="0.000000" right="1.000000" bottom="-1.000000" top="1.000000"/>
+       <limitY/>
+       <curve name="alt_dthr_us" color="#1f77b4"/>
+       <curve name="alt_hold" color="#d62728"/>
+      </plot>
+     </DockArea>
+    </DockSplitter>
+   </Container>
+  </Tab>
+  <currentTabIndex index="0"/>
+ </tabbed_widget>
+ <use_relative_time_offset enabled="1"/>
+ <Plugins>
+  <plugin ID="DataLoad CSV">
+   <parameters time_axis="t" delimiter="0" skip_rows="0"/>
+  </plugin>
+ </Plugins>
+</root>

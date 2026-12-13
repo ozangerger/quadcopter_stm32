@@ -1,3 +1,6 @@
 build/
 third_party/
 .vscode/
+__pycache__/
+logs/sd/
+logs/plot/

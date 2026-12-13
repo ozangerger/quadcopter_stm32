@@ -64,6 +64,14 @@ void console_printf(const char *fmt, ...)
     tud_cdc_write_flush();
 }
 
+int console_write(const void *data, int len)
+{
+    if (!tud_cdc_connected()) return 0;
+    int n = (int)tud_cdc_write(data, (uint32_t)len);
+    tud_cdc_write_flush();
+    return n;
+}
+
 int console_getc(void)
 {
     return tud_cdc_available() ? tud_cdc_read_char() : -1;

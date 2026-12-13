@@ -1,6 +1,7 @@
 #include "sdmmc.h"
 #include "gpio.h"
 #include "time.h"
+#include "watchdog.h"
 #include <string.h>
 
 #define SD SDMMC1
@@ -8,6 +9,9 @@
 static sd_card_t card;
 static const char *err = "not initialised";
 static uint32_t resp[4];
+static uint32_t cmd_timeout_ms = 100;     // shortened while the control loop is running
+
+#define R1_ERRORS 0xFDFFE008u             // error bits of the card status (R1)
 
 enum { R_NONE = 0, R_SHORT = 1, R_SHORT_NOCRC = 2, R_LONG = 3 };
 #define ICR_ALL 0x1FFFFFFFu
@@ -20,13 +24,13 @@ const char *sd_error(void) { return err; }
 
 static bool fail(const char *what) { err = what; return false; }
 
-// One command. `trans` marks a data command (the data path starts after the response).
-static bool command(uint32_t idx, uint32_t arg, int rtype, bool trans, const char *what)
+// One command. `flags`: SDMMC_CMD_CMDTRANS for a data command (the data path starts after the
+// response), SDMMC_CMD_CMDSTOP for the command that ends a transfer.
+static bool command(uint32_t idx, uint32_t arg, int rtype, uint32_t flags, const char *what)
 {
     SD->ICR = ICR_STATIC;
     SD->ARG = arg;
-    SD->CMD = idx | ((uint32_t)rtype << SDMMC_CMD_WAITRESP_Pos) | (trans ? SDMMC_CMD_CMDTRANS : 0)
-            | SDMMC_CMD_CPSMEN;
+    SD->CMD = idx | ((uint32_t)rtype << SDMMC_CMD_WAITRESP_Pos) | flags | SDMMC_CMD_CPSMEN;
     uint32_t t = millis();
     for (;;) {
         uint32_t sta = SD->STA;
@@ -35,7 +39,7 @@ static bool command(uint32_t idx, uint32_t arg, int rtype, bool trans, const cha
             if ((sta & SDMMC_STA_CCRCFAIL) && rtype != R_SHORT_NOCRC) return fail(what);
             break;
         }
-        if (millis() - t > 100) return fail(what);
+        if (millis() - t > cmd_timeout_ms) return fail(what);
     }
     SD->ICR = ICR_STATIC;
     resp[0] = SD->RESP1; resp[1] = SD->RESP2; resp[2] = SD->RESP3; resp[3] = SD->RESP4;
@@ -54,9 +58,16 @@ static bool acmd(uint32_t idx, uint32_t arg, int rtype, const char *what)
     return command(55, card.rca << 16, R_SHORT, false, "CMD55") && command(idx, arg, rtype, false, what);
 }
 
+static enum { W_IDLE, W_DATA, W_PROG } wstate;
+static uint32_t wsince, wpolled;
+
 bool sd_init(void)
 {
     memset(&card, 0, sizeof(card));
+    wstate = W_IDLE;
+    cmd_timeout_ms = 100;
+    RCC->AHB3RSTR |= RCC_AHB3RSTR_SDMMC1RST;        // drop whatever an earlier error left behind
+    RCC->AHB3RSTR &= ~RCC_AHB3RSTR_SDMMC1RST;
     RCC->AHB3ENR |= RCC_AHB3ENR_SDMMC1EN;
     RCC->AHB4ENR |= RCC_AHB4ENR_GPIOCEN | RCC_AHB4ENR_GPIODEN;
     for (unsigned p = 8; p <= 12; p++) gpio_config(GPIOC, p, GPIO_AF, 12, GPIO_SPEED_VHIGH);
@@ -78,6 +89,7 @@ bool sd_init(void)
         if (!acmd(41, (v2 ? 0x40000000u : 0) | 0x00FF8000u, R_SHORT_NOCRC, "ACMD41")) return false;
         if (resp[0] & 0x80000000u) break;
         if (millis() - t > 1000) return fail("card never ready (ACMD41)");
+        watchdog_feed();
         delay_ms(5);
     }
     card.ocr = resp[0];
@@ -105,26 +117,151 @@ bool sd_init(void)
     return true;
 }
 
+// Card status (CMD13): true once the card is back in the transfer state and can take data.
+static bool card_ready(bool *ready)
+{
+    *ready = false;
+    if (!command(13, card.rca << 16, R_SHORT, 0, "CMD13")) return false;
+    if (resp[0] & R1_ERRORS) return fail("card status error");
+    *ready = (resp[0] & (1u << 8)) && ((resp[0] >> 9) & 15) == 4;
+    return true;
+}
+
+// Ends a transfer that went wrong.
+static void abort_transfer(void)
+{
+    const char *why = err;
+    SD->IDMACTRL = 0;
+    command(12, 0, R_SHORT, SDMMC_CMD_CMDSTOP, "CMD12");
+    SD->DCTRL |= SDMMC_DCTRL_FIFORST;
+    SD->ICR = ICR_STATIC;
+    err = why;
+}
+
 bool sd_read_block(uint32_t lba, uint8_t *buf)
 {
-    if (!card.ok) return fail("no card");
-    uint32_t *w = (uint32_t *)buf;                  // buf must be word aligned
+    if (!card.ok || wstate != W_IDLE) return fail("no card or busy");
     SD->DTIMER = 0xFFFFFFFFu;
     SD->DLEN = 512;
     SD->DCTRL = (9u << SDMMC_DCTRL_DBLOCKSIZE_Pos) | SDMMC_DCTRL_DTDIR | SDMMC_DCTRL_FIFORST;
     SD->IDMACTRL = 0;
-    if (!command(17, card.sdhc ? lba : lba * 512, R_SHORT, true, "CMD17")) return false;
+    if (!command(17, card.sdhc ? lba : lba * 512, R_SHORT, SDMMC_CMD_CMDTRANS, "CMD17")) return false;
     uint32_t t = millis();
     unsigned n = 0;
     for (;;) {
         uint32_t sta = SD->STA;
-        if (sta & (SDMMC_STA_DCRCFAIL | SDMMC_STA_DTIMEOUT | SDMMC_STA_RXOVERR)) { SD->ICR = ICR_STATIC; return fail("read data error"); }
-        while (!(SD->STA & SDMMC_STA_RXFIFOE) && n < 128) w[n++] = SD->FIFO;
+        if (sta & (SDMMC_STA_DCRCFAIL | SDMMC_STA_DTIMEOUT | SDMMC_STA_RXOVERR)) {
+            fail("read data error"); abort_transfer(); return false;
+        }
+        while (!(SD->STA & SDMMC_STA_RXFIFOE) && n < 128) {
+            uint32_t w = SD->FIFO;
+            memcpy(buf + 4 * n++, &w, 4);
+        }
         if (n >= 128) break;
-        if (millis() - t > 200) return fail("read timeout");
+        if (millis() - t > 200) { fail("read timeout"); abort_transfer(); return false; }
     }
     t = millis();
     while (!(SD->STA & SDMMC_STA_DATAEND)) if (millis() - t > 50) break;
     SD->ICR = ICR_STATIC;
     return true;
+}
+
+bool sd_write_block(uint32_t lba, const uint8_t *buf)
+{
+    if (!card.ok || wstate != W_IDLE) return fail("no card or busy");
+    SD->DTIMER = 0xFFFFFFFFu;
+    SD->DLEN = 512;
+    SD->DCTRL = 9u << SDMMC_DCTRL_DBLOCKSIZE_Pos;
+    SD->IDMACTRL = 0;
+    if (!command(24, card.sdhc ? lba : lba * 512, R_SHORT, SDMMC_CMD_CMDTRANS, "CMD24")) return false;
+    if (resp[0] & R1_ERRORS) { fail("CMD24 status"); abort_transfer(); return false; }
+    uint32_t t = millis();
+    unsigned n = 0;
+    for (;;) {
+        uint32_t sta = SD->STA;
+        if (sta & (SDMMC_STA_DCRCFAIL | SDMMC_STA_DTIMEOUT | SDMMC_STA_TXUNDERR)) {
+            fail("write data error"); abort_transfer(); return false;
+        }
+        if (sta & SDMMC_STA_DATAEND) break;
+        if (n < 128 && (sta & SDMMC_STA_TXFIFOHE))
+            for (int i = 0; i < 8; i++) {
+                uint32_t w;
+                memcpy(&w, buf + 4 * n++, 4);
+                SD->FIFO = w;
+            }
+        if (millis() - t > 500) { fail("write timeout"); abort_transfer(); return false; }
+    }
+    SD->ICR = ICR_STATIC;
+    t = millis();
+    for (;;) {                                      // the card programs the block
+        bool ready;
+        if (!card_ready(&ready)) return false;
+        if (ready) return true;
+        if (millis() - t > 750) return fail("card busy");
+        watchdog_feed();
+    }
+}
+
+bool sd_write_start(uint32_t lba, const uint8_t *buf, uint32_t blocks)
+{
+    if (!card.ok || wstate != W_IDLE) return fail("no card or busy");
+    cmd_timeout_ms = 2;
+    SD->DTIMER = 0xFFFFFFFFu;
+    SD->DLEN = blocks * 512;
+    SD->DCTRL = 9u << SDMMC_DCTRL_DBLOCKSIZE_Pos;
+    SD->IDMABASE0 = (uint32_t)buf;
+    SD->IDMACTRL = SDMMC_IDMA_IDMAEN;
+    bool ok = command(25, card.sdhc ? lba : lba * 512, R_SHORT, SDMMC_CMD_CMDTRANS, "CMD25");
+    if (ok && (resp[0] & R1_ERRORS)) ok = fail("CMD25 status");
+    if (!ok) abort_transfer();
+    cmd_timeout_ms = 100;
+    if (!ok) return false;
+    wstate = W_DATA;
+    wsince = millis();
+    return true;
+}
+
+static sd_result_t write_step(void)
+{
+    uint32_t now = millis();
+    if (wstate == W_DATA) {
+        uint32_t sta = SD->STA;
+        if (sta & (SDMMC_STA_DCRCFAIL | SDMMC_STA_DTIMEOUT | SDMMC_STA_TXUNDERR)) {
+            fail("write data error");
+        } else if (sta & SDMMC_STA_DATAEND) {
+            SD->IDMACTRL = 0;
+            SD->ICR = ICR_STATIC;
+            if (command(12, 0, R_SHORT, SDMMC_CMD_CMDSTOP, "CMD12")) {
+                SD->ICR = ICR_STATIC;
+                wstate = W_PROG;
+                wsince = wpolled = now;
+                return SD_BUSY;
+            }
+        } else if (now - wsince > 1000) {
+            fail("write timeout");
+        } else {
+            return SD_BUSY;
+        }
+    } else {
+        if (now == wpolled) return SD_BUSY;         // ask the card once a millisecond
+        wpolled = now;
+        bool ready;
+        if (card_ready(&ready)) {
+            if (ready) { wstate = W_IDLE; return SD_DONE; }
+            if (now - wsince <= 1000) return SD_BUSY;
+            fail("card busy");
+        }
+    }
+    abort_transfer();
+    wstate = W_IDLE;
+    return SD_FAILED;
+}
+
+sd_result_t sd_write_poll(void)
+{
+    if (wstate == W_IDLE) return SD_DONE;
+    cmd_timeout_ms = 2;
+    sd_result_t r = write_step();
+    cmd_timeout_ms = 100;
+    return r;
 }
