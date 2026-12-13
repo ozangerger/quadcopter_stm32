@@ -204,6 +204,13 @@ void sdlog_stop(const char *why, uint32_t now_ms)
     while (wr % PER_SECTOR && wr - rd < RING_RECS) memset(slot(wr++), 0, SDLOG_REC_BYTES);
 }
 
+void sdlog_event(const baro_event_t *e, uint32_t step_ms)
+{
+    if (!active || !ready) return;
+    sdlog_rec_t *r = put(SDLOG_BARO, step_ms);
+    if (r) r->baro = *e;
+}
+
 bool sdlog_accumulate(const float gyro_dps[3], const float accel_g[3])
 {
     if (!active || !ready) return false;

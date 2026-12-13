@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "flightlog.h"
+#include "estimation/baro_guard.h"
 
 #define SDLOG_DIV           4u            // one record per 4 control steps: 250 Hz
 #define SDLOG_FILE_BYTES    (64u << 20)   // pre-allocated per flight: 33 minutes
@@ -17,7 +18,7 @@
 #define SDLOG_REC_BYTES     128u
 #define SDLOG_MAGIC         0x51A7u
 #define SDLOG_VERSION       2u             // 2: rc channels, link and yaw added
-enum { SDLOG_HEADER = 1, SDLOG_DATA = 2, SDLOG_END = 3 };
+enum { SDLOG_HEADER = 1, SDLOG_DATA = 2, SDLOG_END = 3, SDLOG_BARO = 4 };
 
 typedef struct {
     uint32_t period_ms;                   // nominal time between data records
@@ -47,6 +48,7 @@ typedef struct {
             sdlog_extra_t x;
         } data;
         sdlog_info_t info;
+        baro_event_t baro;
         struct { char why[48]; uint32_t dropped; } end;
         uint8_t raw[SDLOG_REC_BYTES - 16];
     };
@@ -62,6 +64,8 @@ void sdlog_stop(const char *why, uint32_t now_ms);              // at disarm
 // then call sdlog_push.
 bool sdlog_accumulate(const float gyro_dps[3], const float accel_g[3]);
 void sdlog_push(const fl_sample_t *s, const sdlog_extra_t *x, uint32_t now_ms);
+// A barometer step seen at `step_ms` while armed: its own record, stamped with that time.
+void sdlog_event(const baro_event_t *e, uint32_t step_ms);
 // Every pass of the main loop: moves the ring to the card. Never waits.
 void sdlog_poll(uint32_t now_ms);
 // True when the last flight's file waits to be closed; then call sdlog_prepare (it blocks).

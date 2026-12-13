@@ -404,4 +404,7 @@ Hold (switch on CH7 above 1700 us, `ALT_SW_CH` in main.c; SwC/CH6 stays the cali
   integrator converges to the offset. Not flown yet.
 
 The flight log gets `alt_cm`, `vz_cms`, `alt_tgt_cm`, `alt_dthr_us`, `alt_hold` (0 off, 1 holding, 2 handing back).
+- A step in the baro reading of more than about 8 m while armed is refused and recorded
+  ([flight_log.md](flight_log.md), "Barometer events"), so the hold lets go after 300 ms.
+
 Console key `u` shows the baro, the fused height, climb rate and bias live.

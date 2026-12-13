@@ -18,6 +18,8 @@ static bool pending, want_data;
 static uint8_t rdy;
 baro_dbg_t baro_dbg;
 static uint32_t last_start;
+static bool cfg_wanted, cfg_reading, cfg_done, cfg_good;
+static uint8_t cfg_reg[4];
 
 static bool wr(uint8_t reg, uint8_t v)
 {
@@ -75,6 +77,7 @@ static bool baro_try(void)
     if (!wr(0x08, 0x07)) return false;                       // continuous pressure and temperature
     t_raw_sc = 0;
     pending = want_data = false;
+    cfg_wanted = cfg_reading = cfg_done = false;
     last_start = millis();
     ok = true;
     return true;
@@ -90,7 +93,15 @@ bool baro_poll(float *pa, float *temp_c)
     i2c_state_t s = i2c_poll();
     if (!pending) {
         if (millis() - last_start >= 5) {
-            static const uint8_t reg_status = 0x08, reg_data = 0x00;
+            static const uint8_t reg_status = 0x08, reg_data = 0x00, reg_cfg = 0x06;
+            if (cfg_wanted && !want_data) {
+                if (i2c_begin(ADDR, &reg_cfg, 1, cfg_reg, 4)) {
+                    pending = cfg_reading = true;
+                    cfg_wanted = false;
+                    last_start = millis();
+                }
+                return false;
+            }
             bool ok_start = want_data ? i2c_begin(ADDR, &reg_data, 1, buf, 6)
                                       : i2c_begin(ADDR, &reg_status, 1, buf, 1);
             if (ok_start) { pending = true; last_start = millis(); }
@@ -99,6 +110,13 @@ bool baro_poll(float *pa, float *temp_c)
     }
     if (s == I2C_BUSY || s == I2C_IDLE) return false;
     pending = false;
+    if (cfg_reading) {
+        cfg_reading = false;
+        cfg_done = true;
+        cfg_good = s == I2C_OK;
+        if (cfg_good) baro_dbg.ok++; else baro_dbg.err++;
+        return false;
+    }
     if (s != I2C_OK) { baro_dbg.err++; want_data = false; return false; }
     baro_dbg.ok++;
     if (!want_data) {
@@ -115,6 +133,21 @@ bool baro_poll(float *pa, float *temp_c)
     if (!(rdy & 0x10) || t_raw_sc == 0) return false;        // need a temperature before the first pressure
     float p = (float)sx(((uint32_t)buf[0] << 16) | ((uint32_t)buf[1] << 8) | buf[2], 24) / KP_8X;
     *pa = c00 + p * (c10 + p * (c20 + p * c30)) + t_raw_sc * c01 + t_raw_sc * p * (c11 + p * c21);
+    return true;
+}
+
+void baro_request_cfg(void)
+{
+    cfg_wanted = true;
+    cfg_done = false;
+}
+
+bool baro_take_cfg(uint8_t out[4], bool *ok_out)
+{
+    if (!cfg_done) return false;
+    cfg_done = false;
+    for (int i = 0; i < 4; i++) out[i] = cfg_reg[i];
+    *ok_out = cfg_good;
     return true;
 }
 

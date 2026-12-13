@@ -42,6 +42,7 @@
 #include "estimation/lpf2.h"
 #include "estimation/notch.h"
 #include "estimation/alt_hold.h"
+#include "estimation/baro_guard.h"
 #include "cal_manager.h"
 #include "watchdog.h"
 #include "estimation/attitude.h"
@@ -380,12 +381,31 @@ static float baro_pa, baro_tc, baro_p0, baro_hist[BARO_WIN];
 static unsigned baro_ref_n, baro_count, baro_rate_n;
 static uint32_t baro_rate_t0;
 static float baro_rate_hz;
+static baro_guard_t baro_guard;          // rejects impossible steps and records them
+static baro_event_t baro_step;           // the last one, for key u
+static unsigned baro_steps;              // since boot
 
 static void baro_task(uint32_t now)
 {
     float pa, tc;
-    if (!baro_poll(&pa, &tc)) return;
-    baro_pa = pa; baro_tc = tc;
+    bool got = baro_poll(&pa, &tc);
+    uint8_t cfg[4];
+    bool cfg_ok;
+    if (baro_take_cfg(cfg, &cfg_ok)) baroguard_cfg(&baro_guard, cfg, cfg_ok);
+    if (baroguard_want_cfg(&baro_guard)) baro_request_cfg();
+    if (baroguard_event(&baro_guard, now, baro_dbg.ok, baro_dbg.err, &baro_step)) {
+        baro_steps++;
+        if (baro_guard.step_armed) sdlog_event(&baro_step, baro_guard.step_ms);
+    }
+    if (!got) return;
+
+    baro_reading_t r = { .rdy = baro_dbg.raw[8], .pa = pa, .temp_c = tc };
+    memcpy(r.raw, baro_dbg.raw, sizeof(r.raw));
+    bool use = baroguard_sample(&baro_guard, &r, arming_armed(), now);
+    baro_pa = pa; baro_tc = tc;                      // logged and shown as read, good or not
+    baro_rate_n++;
+    if (now - baro_rate_t0 >= 1000) { baro_rate_hz = baro_rate_n * 1000.0f / (now - baro_rate_t0); baro_rate_n = 0; baro_rate_t0 = now; }
+    if (!use) return;                                // the altitude hold lets go after ALT_BARO_MAX_AGE_MS
     baro_last_ms = now;
     if (baro_ref_n < 16) {                           // reference = mean of the first 16 samples
         baro_p0 = baro_ref_n == 0 ? pa : baro_p0 + (pa - baro_p0) / (baro_ref_n + 1);
@@ -395,8 +415,6 @@ static void baro_task(uint32_t now)
     }
     baro_hist[baro_count++ % BARO_WIN] = baro_height_m(pa, baro_p0);
     if (baro_ref_n >= 16) althold_baro(&alt, fmaxf(baro_height_m(pa, baro_p0), 0.0f));   // the arming ground is the floor
-    baro_rate_n++;
-    if (now - baro_rate_t0 >= 1000) { baro_rate_hz = baro_rate_n * 1000.0f / (now - baro_rate_t0); baro_rate_n = 0; baro_rate_t0 = now; }
 }
 
 static float baro_height_cm(void)
@@ -420,6 +438,11 @@ static void print_baro(void)
     console_printf("  i2c ok %u err %u  raw %02x%02x%02x %02x%02x%02x %02x%02x %02x\r\n", baro_dbg.ok, baro_dbg.err,
                    baro_dbg.raw[0], baro_dbg.raw[1], baro_dbg.raw[2], baro_dbg.raw[3], baro_dbg.raw[4],
                    baro_dbg.raw[5], baro_dbg.raw[6], baro_dbg.raw[7], baro_dbg.raw[8]);
+    if (baro_steps)
+        console_printf("  steps %u, last: %.0f -> %.0f Pa, %.1f -> %.1f C, cfg %02x %02x %02x %02x%s\r\n",
+                       baro_steps, baro_step.pa[BG_KEEP - 1], baro_step.pa[BG_KEEP],
+                       baro_step.temp_c[0], baro_step.temp_c[1], baro_step.cfg[0], baro_step.cfg[1],
+                       baro_step.cfg[2], baro_step.cfg[3], baro_step.cfg_ok ? "" : " (not read)");
 }
 
 // ---- microSD (key s, disarmed only): restart the logger, then show the card and its first sector.
