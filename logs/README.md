@@ -43,6 +43,9 @@ The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 | 35 | `flight_35.csv` | 4 | 64 s | 12.08 → 11.83 | SwA | motor screws with washers and threadlocker (one had fallen out, others loose); good flight, 48 s airborne |
 | 36 | `flight_36.csv` | 4 | 101 s | 12.27 → 11.91 | SwA | notch driven by throttle before battery compensation; 23 s altitude hold; lifted on cancelling the hold (stick moved up with the switch); motors about 50 °C, ESCs 40 °C |
 | 37 | `flight_37.csv` | 4 | 86 s | 12.01 → 11.68 | SwA | first flight with heading hold (3.5° change in 51 s hands off the yaw stick) and full-stick throttle 1650 µs (hover stick about 1750); barometer drifted down to −13 m |
+| 38 | `flight_38.csv` | 4 | 273 s | 11.83 → 11.80 | radio link lost | bench, never above 1208 µs (tachometer timing); baro stepped -66 m at 12 s and stayed |
+| 39 | `flight_39.csv` | 4 | 182 s | 11.80 → 11.77 | SwA | bench, never above 1160 µs |
+| 40 | `flight_40.csv` | 4 | 76 s | 12.40 → 12.07 | SwA | first flight after redoing the ESC calibration; altitude hold about 48 s |
 
 ## High-rate captures
 
