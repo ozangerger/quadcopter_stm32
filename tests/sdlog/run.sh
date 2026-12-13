@@ -38,6 +38,10 @@ assert [float(x) for x in sd[0][len(h2):]] == [10, 20, -30, 100, -200, -1000,
     1501, 1502, 1003, 1504, 2000, 1000, 1700, 1508, 1509, 1510, 1, -123.4], sd[0][len(h2):]
 info = lambda p: open(p).readline()
 assert "SwA" in info(files[0]) and "lost: 0." in info(files[0])
+notes = [l.rstrip() for l in open(files[0]) if l.startswith("#")]
+assert len(notes) == 11 and "temp 25.50 -> 3.25 C, registers 06-09 53 20 f7 00, i2c ok 1000 err 2" in notes[2], notes
+assert notes[3] == "#   -4 raw 000000 000000 rdy f7 101000.0 Pa", notes[3]
+assert notes[10] == "#   +3 raw 070000 000000 rdy f7 101800.0 Pa", notes[10]
 assert "tilted too far" in info(files[1]) and "lost: 0." not in info(files[1]), info(files[1])
 assert len(rows(files[1])[1]) > 500 and len(rows(files[2])[1]) == 250, len(rows(files[2])[1])
 assert "card write failed" in info(files[3]) and 450 <= len(rows(files[3])[1]) <= 500, len(rows(files[3])[1])

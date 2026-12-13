@@ -146,6 +146,10 @@ int main(int argc, char **argv)
     run_ms(8000, true, &n, true);
     stall = true;  run_ms(500, true, &n, true);
     stall = false; run_ms(3900, true, &n, true);
+    baro_event_t ev = { .n = 8, .cfg_ok = 1, .cfg = { 0x53, 0x20, 0xF7, 0x00 }, .temp_c = { 25.5f, 3.25f },
+                        .i2c_ok = 1000, .i2c_err = 2 };
+    for (int i = 0; i < 8; i++) { ev.rdy[i] = 0xF7; ev.pa[i] = i < 4 ? 101000.0f : 101800.0f; ev.raw[i][0] = i; }
+    sdlog_event(&ev, now_ms - 100);                // a barometer step in the middle of the flight
     dump = fopen("ram.csv", "w");                  // what console key `l` prints for the same flight
     sdlog_stop("SwA", now_ms);
     flightlog_dump_start("SwA");

@@ -39,6 +39,8 @@ typedef struct {
     float    integ[3];
     float    prev_asp[2];       // rad, previous angle setpoint (roll, pitch)
     float    asp_rate[2];       // rad/s, filtered rate of change of the angle setpoint
+    float    yaw_ref;           // rad, -pi..pi: heading the drone is to follow
+    float    yaw_ref_rate;      // rad/s: how fast the yaw stick is moving it
     int      yaw_sat;           // +1/-1: yaw torque was limited (cap or YAW_LIMIT), last step
     int      motor_sat[4];      // +1/-1: motor held at the ceiling/idle by the mixer, last step
     bool     started;
@@ -56,7 +58,8 @@ typedef struct {
 // Receiver channels (us, CH1 first) to stick values.
 void ctrl_sticks_from_rc(const uint16_t *ch, ctrl_sticks_t *s);
 void controller_init(controller_t *c, float sample_hz);
-// roll/pitch in degrees (level trim applied), gyro in deg/s (bias removed),
-// both body FRD. `integrate` is false unless airborne.
-void controller_update(controller_t *c, float roll_deg, float pitch_deg, const float gyro_dps[3],
-                       const ctrl_sticks_t *s, bool integrate, float dt, ctrl_out_t *out);
+// roll/pitch in degrees (level trim applied), yaw in degrees (relative heading, nose right +,
+// any wrap), gyro in deg/s (bias removed), both body FRD. `integrate` is false unless airborne.
+void controller_update(controller_t *c, float roll_deg, float pitch_deg, float yaw_deg,
+                       const float gyro_dps[3], const ctrl_sticks_t *s, bool integrate, float dt,
+                       ctrl_out_t *out);

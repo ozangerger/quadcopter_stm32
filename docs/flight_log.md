@@ -45,9 +45,11 @@ log instead.
 
 ## Raw capture for the vibration FFT (`g`)
 
-While armed with the throttle stick up, the last 8192 samples at 1 kHz (8.2 s)
-of gyro (bias removed, unfiltered), accelerometer and throttle are kept in
-RAM. After disarm press `g`: lines `R,i,gx_dps,gy_dps,gz_dps,ax_mg,ay_mg,az_mg,thr_us`.
+While armed with the throttle stick up, the last 2048 samples at 1 kHz (2 s,
+so mostly the landing) of gyro (bias removed, unfiltered), accelerometer and
+throttle are kept in RAM. After disarm press `g`: lines
+`R,i,gx_dps,gy_dps,gz_dps,ax_mg,ay_mg,az_mg,thr_us,gyf_dps` (the last is the
+filtered pitch gyro).
 Take an FFT per throttle band to see where the motor and frame vibration sits,
 then set a throttle-tracking notch. Same lifetime rules as the flight log
 (`l`): RAM only, cleared at the next arm.
@@ -124,6 +126,25 @@ loop never waits. A card that stalls for more than about 1 s loses records (the 
 them). A write that fails stops the log until the next file.
 
 Test on a PC (logger, FatFs and converter against a disk image): `tests/sdlog/run.sh`.
+
+### Barometer events
+
+In flights 32 and 38 the barometer reading stepped by 82 m and 66 m between two samples, stayed
+there and kept updating. The cause is not known.
+[src/estimation/baro_guard.c](../src/estimation/baro_guard.c) now watches every reading for a step
+of more than 100 Pa (about 8 m; flight noise reaches 3 m):
+
+- While armed, readings that far from the last accepted one are not used. The altitude hold then
+  releases after 300 ms and cannot engage until the reading returns or you disarm. `baro_cm` in the
+  log still shows the raw reading.
+- The step is recorded: the 4 readings before it and the 4 from it on (raw bytes, ready flags,
+  pressure), temperature on both sides, registers 0x06-0x09 read back, and the I2C counts. Up to 4
+  per arming.
+- The SD log gets it as a record of type 4; `scripts/sdlog2csv.py` writes it as `# baro step` lines
+  above the CSV columns. Key `u` shows the last one since boot, armed or not.
+
+The registers should read PRS_CFG `53`, TMP_CFG `20` or `a0`, MEAS_CFG `x7` (top bits are the
+ready flags) and CFG_REG `00`. PC test: `tests/baroguard/run.sh`.
 
 ## Replaying a log (PlotJuggler)
 

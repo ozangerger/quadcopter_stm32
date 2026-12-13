@@ -1,11 +1,14 @@
 // Throttle-tracked notch bank for the gyro. Motor vibration shows up at the
-// motor frequency f1 and its multiples; f1 follows the throttle (fitted from
-// the raw capture of flight 10: f1 = -121.2 + 0.1331 * thr_us, Hz).
+// motor frequency f1 and its multiples; f1 follows the throttle before battery
+// compensation (compensation raises the motor throttle as the pack sags, the
+// motor speed stays): f1 = -121.9 + 0.1331 * thr_us, Hz. Slope from the raw
+// capture of flight 10, offset fitted to flights 23-35 (11.3-12.3 V).
 #pragma once
 #include <math.h>
 
 #define NOTCH_N 3                 // 1x, 2x, 3x f1
 #define NOTCH_Q 3.0f
+#define NOTCH_RES_HZ 62.0f        // fixed, roll and pitch: a resonance that does not follow the throttle
 
 typedef struct {
     float b0, b1, b2, a1, a2;     // shared by the three gyro axes
@@ -30,9 +33,9 @@ static inline float notch_apply(notch_t *n, int axis, float x)
     return y;
 }
 
-// Motor frequency from the average throttle request (us), clamped to what was measured.
+// Motor frequency from the throttle before battery compensation (us), clamped to what was measured.
 static inline float notch_f1_from_thr(float thr_us)
 {
-    float f = -121.2f + 0.1331f * thr_us;
+    float f = -121.9f + 0.1331f * thr_us;
     return f < 30.0f ? 30.0f : (f > 110.0f ? 110.0f : f);
 }

@@ -14,8 +14,9 @@ import sys
 
 REC = 128
 MAGIC, VERSIONS = 0x51A7, (1, 2)
-HEADER, DATA, END = 1, 2, 3
+HEADER, DATA, END, BARO = 1, 2, 3, 4
 HEAD = struct.Struct("<HBBIII")          # magic, type, version, session, seq, ms
+BARO_EVENT = struct.Struct("<48s8B8f2f4BIIBB2x")   # baro_event_t
 INFO = struct.Struct("<I12f")            # sdlog_info_t
 SAMPLE = {1: struct.Struct("<36h3h3h"),  # fl_sample_t, gyro, acc
           2: struct.Struct("<36h3h3h10HHh")}   # ... rc channels, link, yaw
@@ -65,17 +66,32 @@ def segments(path):
                 if seg:
                     yield seg
                 seg = {"info": INFO.unpack_from(body), "version": version, "rows": [], "why": None, "dropped": 0,
-                       "lost": 0}
+                       "lost": 0, "events": []}
                 continue
             seg["lost"] += gap
             if kind == DATA:
                 seg["rows"].append((ms, SAMPLE[version].unpack_from(body)))
+            elif kind == BARO:
+                seg["events"].append((ms, BARO_EVENT.unpack_from(body)))
             elif kind == END:
                 why, dropped = TAIL.unpack_from(body)
                 seg["why"] = why.split(b"\0")[0].decode(errors="replace")
                 seg["dropped"] = dropped
     if seg:
         yield seg
+
+
+def event_lines(ms, v):
+    """Comment lines for one barometer step: what the sensor sent around it."""
+    raw, rdy, pa, temp, cfg = v[0], v[1:9], v[9:17], v[17:19], v[19:23]
+    i2c_ok, i2c_err, n, cfg_ok = v[23:27]
+    regs = " ".join(f"{c:02x}" for c in cfg) if cfg_ok else "not read"
+    out = [f"# baro step at {ms} ms: temp {temp[0]:.2f} -> {temp[1]:.2f} C, registers 06-09 {regs},"
+           f" i2c ok {i2c_ok} err {i2c_err}"]
+    for i in range(min(n, 8)):
+        b = raw[6 * i:6 * i + 6]
+        out.append(f"#   {i - 4:+d} raw {b[:3].hex()} {b[3:].hex()} rdy {rdy[i]:02x} {pa[i]:.1f} Pa")
+    return out
 
 
 def write_csv(seg, source, out):
@@ -87,6 +103,8 @@ def write_csv(seg, source, out):
                 f" Records lost: {seg['lost']}.\n")
         f.write("# gains: rate kp %g %g %g, ki %g %g %g, kd %g %g %g, angle p %g. level trim %.2f %.2f deg\n"
                 % tuple(g))
+        for ms, v in seg["events"]:
+            f.write("\n".join(event_lines(ms, v)) + "\n")
         f.write("F,ms," + ",".join(n for n, _ in columns) + "\n")
         for ms, v in seg["rows"]:
             f.write(f"F,{ms}," + ",".join(str(x) if not d else f"{x / d:.{2 if d == 100 else 1}f}"

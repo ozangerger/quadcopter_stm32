@@ -45,6 +45,7 @@ add_executable(fw.elf
   src/estimation/gyro_cal.c
   src/estimation/attitude.c
   src/estimation/alt_hold.c
+  src/estimation/baro_guard.c
   src/usb/usb_descriptors.c
 
   ${TP}/cmsis_device_h7/Source/Templates/gcc/startup_stm32h743xx.s

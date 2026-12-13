@@ -9,6 +9,12 @@
 #define MAX_ANGLE      (30.0f * DEG2RAD)
 #define MAX_RP_RATE    (150.0f * DEG2RAD)
 #define MAX_YAW_RATE   (90.0f * DEG2RAD)
+// Heading hold: the yaw stick moves a heading reference, the drone follows it (docs/control.md).
+#define YAW_ANGLE_P    1.5f                    // rad/s of turn per rad of heading error
+#define YAW_CORR_MAX   (45.0f * DEG2RAD)       // rad/s, correction on top of the stick rate
+#define YAW_REF_ACCEL  (150.0f * DEG2RAD)      // rad/s^2: about what the motors can turn the quad with
+#define YAW_LEAD_MAX   (30.0f * DEG2RAD)       // the stick cannot move the reference further ahead
+#define YAW_ERR_MAX    (90.0f * DEG2RAD)       // turned further than this: the reference is dragged along
 // Integrator limit per axis (roll, pitch, yaw), on the 1.0 = 1000 us scale: 50, 50, 60 us.
 // It has to cover a centre-of-gravity offset (about 35 us at hover for 1.5 cm).
 static const float I_LIMIT[3] = { 0.05f, 0.05f, 0.10f };
@@ -47,7 +53,7 @@ static const float I_LIMIT[3] = { 0.05f, 0.05f, 0.10f };
 static const ctrl_gains_t FIRST_GAINS = {
     .kp = { 0.035f,  0.035f,  0.2f  },   // roll/pitch near the design value, retune after the S1-S4 wiring fix
     .ki = { 0.04f,   0.04f,   0.05f },
-    .kd = { 0.0f,    0.0f,    0.0f  },   // roll/pitch D off: it amplified a 40 Hz pitch vibration
+    .kd = { 0.00025f, 0.00025f, 0.0f },  // small roll/pitch D: phase margin (docs/control.md, "Motor lag")
     .angle_p = 3.0f,
 };
 
@@ -60,6 +66,9 @@ static const float MIX[4][3] = {
 };
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+// Shortest way round: -pi..pi. Headings are only ever compared through this.
+static float wrap_pi(float a) { return remainderf(a, 2 * PI_F); }
 
 static float stick(uint16_t us)
 {
@@ -109,6 +118,7 @@ void controller_init(controller_t *c, float sample_hz)
     }
     c->started = false;
     c->yaw_sat = 0;
+    c->yaw_ref = c->yaw_ref_rate = 0;
     for (int m = 0; m < 4; m++) c->motor_sat[m] = 0;
     c->gains = FIRST_GAINS;
     c->axes = CTRL_ALL;
@@ -144,10 +154,30 @@ static void mix(float throttle, float coll_adj, const float torque[3], float mot
     for (int m = 0; m < 4; m++) motor[m] = clampf(t + corr[m], CTRL_IDLE, CTRL_MOTOR_MAX);
 }
 
-void controller_update(controller_t *c, float roll_deg, float pitch_deg, const float gyro_dps[3],
-                       const ctrl_sticks_t *s, bool integrate, float dt, ctrl_out_t *out)
+// Yaw rate setpoint. Below lift-off (or with yaw off) the stick sets the rate and the reference
+// is the current heading, so the hold starts from wherever the drone lifts off.
+static float heading_hold(controller_t *c, float yaw, float want, bool flying, float dt)
 {
-    // Angle loop for roll and pitch; the yaw stick sets a rate directly.
+    if (!flying || !c->started) {
+        c->yaw_ref = wrap_pi(yaw);
+        c->yaw_ref_rate = want;
+        return want;
+    }
+    c->yaw_ref_rate += clampf(want - c->yaw_ref_rate, -YAW_REF_ACCEL * dt, YAW_REF_ACCEL * dt);
+    float err = wrap_pi(c->yaw_ref - yaw);
+    float next = wrap_pi(err + c->yaw_ref_rate * dt);
+    if (fabsf(next) <= YAW_LEAD_MAX || fabsf(next) < fabsf(err)) err = next;   // the reference moves
+    err = clampf(err, -YAW_ERR_MAX, YAW_ERR_MAX);
+    c->yaw_ref = wrap_pi(yaw + err);
+    float corr = clampf(YAW_ANGLE_P * err, -YAW_CORR_MAX, YAW_CORR_MAX);
+    return clampf(c->yaw_ref_rate + corr, -MAX_YAW_RATE, MAX_YAW_RATE);
+}
+
+void controller_update(controller_t *c, float roll_deg, float pitch_deg, float yaw_deg,
+                       const float gyro_dps[3], const ctrl_sticks_t *s, bool integrate, float dt,
+                       ctrl_out_t *out)
+{
+    // Angle loop for roll and pitch; heading hold for yaw.
     float sp[3];
     out->angle_sp[0] = s->roll * MAX_ANGLE;
     out->angle_sp[1] = s->pitch * MAX_ANGLE;
@@ -160,7 +190,8 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, const f
         sp[i] = clampf(c->gains.angle_p * (out->angle_sp[i] - att[i]) + FF_ANGLE_GAIN * c->asp_rate[i],
                        -MAX_RP_RATE, MAX_RP_RATE);
     }
-    sp[2] = s->yaw * MAX_YAW_RATE;
+    bool flying = (c->axes & CTRL_YAW) && CTRL_IDLE + s->throttle * (1.0f - CTRL_IDLE) >= TILT_MIN_COLL;
+    sp[2] = heading_hold(c, yaw_deg * DEG2RAD, s->yaw * MAX_YAW_RATE, flying, dt);
 
     float alpha = dt / (dt + 1.0f / (2 * PI_F * DTERM_LPF_HZ));
     for (int i = 0; i < 3; i++) {

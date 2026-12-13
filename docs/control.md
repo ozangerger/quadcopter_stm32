@@ -130,7 +130,7 @@ constants at the top of `src/controller.c`.
 | Angle feedforward             | 0.6                            |
 | Roll/pitch rate P             | 0.035                          |
 | Roll/pitch rate I             | 0.04                           |
-| Roll/pitch rate D             | 0                              |
+| Roll/pitch rate D             | 0.00025                        |
 | Yaw rate P                    | 0.2                            |
 | Yaw rate I                    | 0.05                           |
 | Yaw rate D                    | 0                              |
@@ -138,8 +138,11 @@ constants at the top of `src/controller.c`.
 | Yaw I limit                   | ±0.10 (100 µs)                 |
 | Yaw output limit (before the yaw bias) | ±0.2 (keeps yaw from starving roll/pitch) |
 
-Why these values: roll/pitch D is off because it amplified a 40 Hz pitch
-vibration. Yaw P went from 0.1 to 0.2 against a steady drift of about −24 °/s.
+Why these values: roll/pitch D was off after it amplified a 40 Hz pitch
+vibration. It is back at a small 0.00025, which the model under "Motor lag"
+predicts adds a little phase margin; if the motors run warm or buzz, set it to
+0. 0.0005 (flight 33) flew fine but put 9–13 µs rms of noise above 20 Hz on the
+motor commands, against 3 µs without D. Yaw P went from 0.1 to 0.2 against a steady drift of about −24 °/s.
 The roll/pitch I limit covers a centre of gravity about 1.5 cm toward the
 rear-right. The model estimate for roll/pitch P was ~0.02 (a ~10 rad/s loop with
 this motor lag). Rig tuning raises P until it just starts to oscillate, backs
@@ -148,10 +151,36 @@ off, then adds D, then I; gains changed on the rig last until reboot.
 Yaw needs a higher gain because yaw torque comes only from prop drag: about
 3 rad/s² per 0.1 output, against ~55 rad/s² for roll.
 
+## Motor lag
+
+Fitted to flight data (flights 23, 24 and 30, hover, roll and pitch), for
+tuning offline with [`scripts/tune_attitude.py`](../scripts/tune_attitude.py):
+
+    d(body rate)/dt [rad/s²] = K × motor differential [µs], Td later
+    K = 0.27        Td = 48 ms
+
+The motor differential is (−M1−M2+M3+M4)/4 for roll and (M1−M2−M3+M4)/4 for
+pitch. Td is motor lag and dead time together. K is about half the estimate in
+the table above.
+
+How far to trust it:
+
+- The fit uses only the response to stick inputs, because the loop feeds gyro
+  disturbances back into the motors and biases a direct fit. Roll: the model
+  explains 98% of the stick-driven part. Pitch: the sticks moved it too little
+  for a good fit (11%, K 0.28, 36 ms), so the roll figures are used for both.
+- Fed with the stick inputs alone, the model and controller explain 64–85% of
+  the flown roll rate and 50–62% of pitch (0.3–5 Hz).
+- The script's copy of the controller reproduces the logged motor commands
+  (correlation 0.94–1.00).
+- Its gain comparisons replay the disturbances of past flights and assume they
+  do not change with the gains. They are predictions until flown.
+
 ## Control structure
 
 ```
-sticks ─> angle loop ─> rate setpoint ─> rate PID ─> yaw bias/limit ─> mixer ─> S1–S4
+sticks ─> angle loop,  ─> rate setpoint ─> rate PID ─> yaw bias/limit ─> mixer ─> S1–S4
+          heading hold
               ▲                             ▲                            ▲
        attitude estimate              filtered gyro                  throttle
                                                                          ▲
@@ -172,7 +201,31 @@ sticks ─> angle loop ─> rate setpoint ─> rate PID ─> yaw bias/limit ─>
   the angle setpoint (10 Hz low-pass), so a stick move does not have to wait for
   an angle error to build up. The sum is limited to ±150 °/s.
 - Roll/pitch sticks set the target angle, max 30°.
-- Yaw stick always sets a yaw rate (no heading hold).
+- Yaw: heading hold (below).
+
+### Heading hold (yaw)
+
+The yaw stick moves a heading reference and the drone follows it:
+
+    yaw rate setpoint = rate of the reference + 1.5 × (reference − heading)
+
+- The reference turns at the stick rate (max 90 °/s), speeding up and slowing
+  down at 150 °/s². The correction is limited to ±45 °/s.
+- Headings are only compared as the shortest way round (−180…180°), so full
+  turns and the ±180° wrap need no special case.
+- The stick cannot push the reference more than 30° ahead of the drone. A knock
+  is undone in full; if the drone is turned more than 90° away, the reference is
+  dragged along 90° behind.
+- Below lift-off (collective under 1385 µs) the reference is the current heading
+  and the stick sets the rate directly, so the hold starts from wherever the
+  drone lifts off. The same applies when yaw is off (rig mode).
+- The heading is the attitude filter's yaw: relative, from the gyro only. It
+  drifted 1.5° in 90 s on the bench; drift in flight is not known.
+- After a full-stick turn the drone goes on turning before it stops: on the
+  model about 55° to the right, where there is little yaw torque left, and about
+  35° to the left, coming back 10°. Smaller stick inputs overshoot less.
+
+Host test: `tests/yawhold/run.sh`.
 
 ### Modes
 
@@ -183,9 +236,12 @@ sticks ─> angle loop ─> rate setpoint ─> rate PID ─> yaw bias/limit ─>
 ### Throttle
 
 From CH3 through a two-slope curve: armed idle (1150 µs) at the bottom of the
-stick, 1460 µs at 55% of the travel, and 1590 µs at full stick (a reference at 11.1 V; the battery compensation scales it).
-The upper slope (about 29 µs per 100 µs of stick) keeps hover corrections
-small. With altitude hold on, the hold adds its correction to this value, and
+stick, 1460 µs at 55% of the travel, and 1650 µs at full stick (a reference at
+11.1 V; the battery compensation scales it). Hover (about 1550 µs at the
+reference) is near 76% of the stick. The upper slope is about 44 µs per 100 µs of
+stick. It was 1590 µs at full stick until flight 36, which put hover near 86%.
+The motors are still limited to 1700 µs each; near the limit the mixer lowers the
+collective to keep roll and pitch authority. With altitude hold on, the hold adds its correction to this value, and
 the battery compensation is applied to the sum.
 
 Battery compensation: the throttle above idle is multiplied by `(11.1 V / V)^1.6`
@@ -204,7 +260,7 @@ uncompensated one, so it follows the thrust, not the voltage.
   1.0 on the ground and 0.1 from a 1300 µs throttle request, because in flight
   the accelerometer cannot see a real tilt well.
 - The correction is ignored when the filtered |accel| is outside 1 g ± 0.25 g.
-- No magnetometer: yaw drifts slowly, which is fine with rate-controlled yaw.
+- No magnetometer: the heading is relative and drifts slowly (see heading hold).
 - Level trim from calibration is applied to the output angles.
 
 ## Timing
@@ -222,9 +278,17 @@ uncompensated one, so it follows the thrust, not the voltage.
 ## Filtering
 
 - Gyro, first: three notch filters at f1, 2·f1 and 3·f1 (Q = 3), where the motor
-  frequency follows the throttle request: f1 = −121.2 + 0.1331 × µs (Hz), limited
-  to 30–110 Hz and updated every 10 ms. Fitted from the raw capture of flight 10.
-  The attitude filter uses the gyro at this point.
+  frequency follows the throttle before battery compensation: f1 = −121.9 +
+  0.1331 × µs (Hz), limited to 30–110 Hz and updated every 10 ms. Compensation
+  raises the motor throttle as the pack sags while the motor speed stays, so the
+  throttle sent to the motors would place the notches too high on a drained
+  pack. The slope is from the raw capture of flight 10; the offset is fitted to
+  the hover peaks of flights 23–35 (11.3–12.3 V, typical error 1 Hz). The
+  attitude filter uses the gyro at this point.
+- Gyro, roll and pitch: one more notch, fixed at 62 Hz (Q = 3). A pitch
+  vibration stays near 62–64 Hz whatever the throttle (1 kHz captures of
+  flights 10 and 11, SD and RAM logs up to flight 33), likely a frame
+  resonance. The attitude filter gets this too.
 - Gyro, then, for the rate loop only: 2nd-order low-pass at 50 Hz (was 80 Hz until
   flight 18).
 - D term: first-order low-pass at 50 Hz.
@@ -252,7 +316,7 @@ uncompensated one, so it follows the thrust, not the voltage.
 
 - After a refusal, a disarm or a link loss, SwA has to go up again first.
 - Armed with the stick up, the controller drives M1–M4 (= S1–S4): average
-  1150–1590 µs from the stick (reference at 11.1 V), each motor limited to
+  1150–1650 µs from the stick (reference at 11.1 V), each motor limited to
   1150–1700 µs (limits raised from 1400/1500 on 2026-12-12 so the quad can lift,
   and from 1550/1650 after flight 25, when the hover reached the old ceiling and
   the quad could not climb).
@@ -340,4 +404,7 @@ Hold (switch on CH7 above 1700 us, `ALT_SW_CH` in main.c; SwC/CH6 stays the cali
   integrator converges to the offset. Not flown yet.
 
 The flight log gets `alt_cm`, `vz_cms`, `alt_tgt_cm`, `alt_dthr_us`, `alt_hold` (0 off, 1 holding, 2 handing back).
+- A step in the baro reading of more than about 8 m while armed is refused and recorded
+  ([flight_log.md](flight_log.md), "Barometer events"), so the hold lets go after 300 ms.
+
 Console key `u` shows the baro, the fused height, climb rate and bias live.

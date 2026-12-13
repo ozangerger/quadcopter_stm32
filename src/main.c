@@ -42,6 +42,7 @@
 #include "estimation/lpf2.h"
 #include "estimation/notch.h"
 #include "estimation/alt_hold.h"
+#include "estimation/baro_guard.h"
 #include "cal_manager.h"
 #include "watchdog.h"
 #include "estimation/attitude.h"
@@ -95,11 +96,13 @@ static void acc_lpf_apply(int imu, const float in[3], float out[3])
 #define ATT_KP_FLIGHT    0.1f
 #define ATT_KP_FLIGHT_US 1300.0f
 static notch_t gnotch[NOTCH_N], gnotch2[NOTCH_N];
+static notch_t gres;                      // fixed resonance notch, IMU1 roll and pitch
 static uint32_t gnotch_ms;
 
 // Raw 1 kHz capture state, set by controller_step (armed with the throttle stick up).
 static bool  raw_cap;
 static float raw_thr_us;
+static float stick_thr_us;                // before battery compensation: follows the motor speed
 
 static float baro_height_cm(void);
 static float acc_body_g[3];              // IMU1 accelerometer, last sample (g)
@@ -378,12 +381,31 @@ static float baro_pa, baro_tc, baro_p0, baro_hist[BARO_WIN];
 static unsigned baro_ref_n, baro_count, baro_rate_n;
 static uint32_t baro_rate_t0;
 static float baro_rate_hz;
+static baro_guard_t baro_guard;          // rejects impossible steps and records them
+static baro_event_t baro_step;           // the last one, for key u
+static unsigned baro_steps;              // since boot
 
 static void baro_task(uint32_t now)
 {
     float pa, tc;
-    if (!baro_poll(&pa, &tc)) return;
-    baro_pa = pa; baro_tc = tc;
+    bool got = baro_poll(&pa, &tc);
+    uint8_t cfg[4];
+    bool cfg_ok;
+    if (baro_take_cfg(cfg, &cfg_ok)) baroguard_cfg(&baro_guard, cfg, cfg_ok);
+    if (baroguard_want_cfg(&baro_guard)) baro_request_cfg();
+    if (baroguard_event(&baro_guard, now, baro_dbg.ok, baro_dbg.err, &baro_step)) {
+        baro_steps++;
+        if (baro_guard.step_armed) sdlog_event(&baro_step, baro_guard.step_ms);
+    }
+    if (!got) return;
+
+    baro_reading_t r = { .rdy = baro_dbg.raw[8], .pa = pa, .temp_c = tc };
+    memcpy(r.raw, baro_dbg.raw, sizeof(r.raw));
+    bool use = baroguard_sample(&baro_guard, &r, arming_armed(), now);
+    baro_pa = pa; baro_tc = tc;                      // logged and shown as read, good or not
+    baro_rate_n++;
+    if (now - baro_rate_t0 >= 1000) { baro_rate_hz = baro_rate_n * 1000.0f / (now - baro_rate_t0); baro_rate_n = 0; baro_rate_t0 = now; }
+    if (!use) return;                                // the altitude hold lets go after ALT_BARO_MAX_AGE_MS
     baro_last_ms = now;
     if (baro_ref_n < 16) {                           // reference = mean of the first 16 samples
         baro_p0 = baro_ref_n == 0 ? pa : baro_p0 + (pa - baro_p0) / (baro_ref_n + 1);
@@ -393,8 +415,6 @@ static void baro_task(uint32_t now)
     }
     baro_hist[baro_count++ % BARO_WIN] = baro_height_m(pa, baro_p0);
     if (baro_ref_n >= 16) althold_baro(&alt, fmaxf(baro_height_m(pa, baro_p0), 0.0f));   // the arming ground is the floor
-    baro_rate_n++;
-    if (now - baro_rate_t0 >= 1000) { baro_rate_hz = baro_rate_n * 1000.0f / (now - baro_rate_t0); baro_rate_n = 0; baro_rate_t0 = now; }
 }
 
 static float baro_height_cm(void)
@@ -418,6 +438,11 @@ static void print_baro(void)
     console_printf("  i2c ok %u err %u  raw %02x%02x%02x %02x%02x%02x %02x%02x %02x\r\n", baro_dbg.ok, baro_dbg.err,
                    baro_dbg.raw[0], baro_dbg.raw[1], baro_dbg.raw[2], baro_dbg.raw[3], baro_dbg.raw[4],
                    baro_dbg.raw[5], baro_dbg.raw[6], baro_dbg.raw[7], baro_dbg.raw[8]);
+    if (baro_steps)
+        console_printf("  steps %u, last: %.0f -> %.0f Pa, %.1f -> %.1f C, cfg %02x %02x %02x %02x%s\r\n",
+                       baro_steps, baro_step.pa[BG_KEEP - 1], baro_step.pa[BG_KEEP],
+                       baro_step.temp_c[0], baro_step.temp_c[1], baro_step.cfg[0], baro_step.cfg[1],
+                       baro_step.cfg[2], baro_step.cfg[3], baro_step.cfg_ok ? "" : " (not read)");
 }
 
 // ---- microSD (key s, disarmed only): restart the logger, then show the card and its first sector.
@@ -477,7 +502,7 @@ static void controller_step(const float gyro_dps[3])
                      && (rig_active() ? rig_integrator_allowed() && thr_us >= RIG_I_MIN_THR_US
                                       : thr_us >= FLIGHT_I_MIN_THR_US
                                         && fabsf(r - tr) < 20.0f && fabsf(p - tp) < 20.0f);
-    controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, integrate, 0.001f, &ctrl_out);
+    controller_update(&ctrl, r - tr, p - tp, y, gyro_dps, &sticks, integrate, 0.001f, &ctrl_out);
     ctrl_ms = millis();
 
     static uint32_t log_tick;
@@ -485,6 +510,7 @@ static void controller_step(const float gyro_dps[3])
     if (arming_armed() && !was_armed) { rig_log_clear(); flightlog_clear(); flightlog_raw_clear(); flightlog_idcap_clear(); }
     raw_cap = arming_armed() && sticks.throttle > 0;
     raw_thr_us = thr_us;
+    stick_thr_us = ARM_RUN_MIN_US + sticks.throttle_ref * (MOTOR_MAX_US - ARM_RUN_MIN_US);
     was_armed = arming_armed();
     static uint32_t fl_tick;
     if (++fl_tick >= FLIGHTLOG_MS) {
@@ -566,6 +592,60 @@ static int      mt_spin = -1;           // output being spun, -1 = none
 static uint32_t mt_until;
 static bool     mt_active;
 
+// Vibration sweep ('v' in the motor test, props off): all motors stopped, then each alone, with
+// the spread of IMU1 measured while it turns. A bent shaft or an unbalanced bell stands out.
+#define VS_SETTLE_MS  1000u
+#define VS_MEASURE_MS 2000u
+static int      vs_step = -1;           // -1 off, 0 = all stopped, 1..4 = S1..S4 turning
+static uint32_t vs_t0;
+static stats_t  vs_stats;
+static float    vs_acc_mg[5], vs_gyro_dps[5];
+
+static void vib_begin(int step)
+{
+    vs_step = step;
+    vs_t0 = millis();
+    memset(&vs_stats, 0, sizeof(vs_stats));
+    motors_all_min();
+    if (step > 0) motors_set_us(step - 1, mt_us);
+}
+
+static void vib_cancel(void)
+{
+    if (vs_step < 0) return;
+    vs_step = -1;
+    motors_all_min();
+    console_printf("vibration test: cancelled\r\n");
+}
+
+static void vib_sample(const icm_sample_t *x)
+{
+    if (vs_step >= 0 && millis() - vs_t0 >= VS_SETTLE_MS) accumulate(&vs_stats, x);
+}
+
+static void vib_tick(void)
+{
+    if (vs_step < 0 || millis() - vs_t0 < VS_SETTLE_MS + VS_MEASURE_MS) return;
+    float a = 0, g = 0;
+    for (int k = 0; k < 3; k++) {
+        float sa = (float)stdev(&vs_stats, k) * 1000.0f, sg = (float)stdev(&vs_stats, k + 3);
+        a += sa * sa;
+        g += sg * sg;
+    }
+    vs_acc_mg[vs_step] = sqrtf(a);
+    vs_gyro_dps[vs_step] = sqrtf(g);
+    if (vs_step < (int)MOTOR_COUNT) {
+        vib_begin(vs_step + 1);
+        return;
+    }
+    vs_step = -1;
+    motors_all_min();
+    console_printf("vibration at %u us, rms of all three axes:\r\n  stopped  accel %6.1f mg  gyro %6.2f dps\r\n",
+                   mt_us, vs_acc_mg[0], vs_gyro_dps[0]);
+    for (unsigned i = 1; i <= MOTOR_COUNT; i++)
+        console_printf("  S%u       accel %6.1f mg  gyro %6.2f dps\r\n", i, vs_acc_mg[i], vs_gyro_dps[i]);
+}
+
 static void motor_test_stop_spin(const char *why)
 {
     if (mt_spin >= 0) console_printf("motor test: S%d stopped (%s)\r\n", mt_spin + 1, why);
@@ -576,6 +656,7 @@ static void motor_test_stop_spin(const char *why)
 static void motor_test_off(const char *why)
 {
     if (!mt_active) return;
+    vib_cancel();
     mt_active = false;
     mt_spin = -1;
     motors_all_min();
@@ -591,7 +672,7 @@ static void motor_test_on(void)
     console_printf("\r\n*** MOTOR TEST: PROPS MUST BE OFF ***\r\n"
                    "Outputs on at %u us, %lu Hz frame (f toggles 400/50): ESCs arm (beeps) once the battery is in.\r\n"
                    "1-4 spin S1-S4 for 3 s at %u us, +/- change by 10 us (max %u), 0 reset, w pin check,\r\n"
-                   "q leaves the test, any other key stops.\r\n",
+                   "v runs each in turn and reports the vibration, q leaves the test, any other key stops.\r\n",
                    MOTOR_MIN_US, (unsigned long)motors_frame_hz(), mt_us, MT_MAX_US);
 }
 
@@ -599,6 +680,15 @@ static void motor_test_on(void)
 static bool motor_test_key(int c)
 {
     if (!mt_active) return false;
+    if (vs_step >= 0 && c != 'q') { vib_cancel(); return true; }   // any key stops the sweep
+    if (c == 'v') {
+        mt_spin = -1;
+        mode = MODE_PAUSE;                  // keep the streaming views out of the report
+        console_printf("vibration test: %u us, about %u s, do not touch the drone. Any key stops.\r\n",
+                       mt_us, (unsigned)(5u * (VS_SETTLE_MS + VS_MEASURE_MS) / 1000u));
+        vib_begin(0);
+        return true;
+    }
     if (c >= '1' && c <= '4') {
         motors_all_min();
         mt_spin = c - '1';
@@ -984,6 +1074,7 @@ int main(void)
         last_ms = now;
         bool stalled = motors_heartbeat();
         if (mt_spin >= 0 && (int32_t)(now - mt_until) >= 0) motor_test_stop_spin("3 s done");
+        vib_tick();
         escal_tick(now);
         static bool healthy;
         if (!healthy && now > 5000) { healthy = true; fault_mark_healthy(); }
@@ -995,6 +1086,7 @@ int main(void)
             if (icm_read(&imus[i], &s)) {
                 accumulate(&win[i], &s);
                 accumulate(&noise[i], &s);
+                if (i == 0) vib_sample(&s);
                 cal_feed(i, &s);
                 if (i == 0 && cal_gyro_ready(0)) {       // IMU1 drives the estimate
                     float g[3];
@@ -1002,7 +1094,7 @@ int main(void)
                     float af[3], gn[3];
                     if ((uint32_t)(now - gnotch_ms) >= 10u) {            // follow the throttle
                         gnotch_ms = now;
-                        float f1 = notch_f1_from_thr(raw_thr_us);
+                        float f1 = notch_f1_from_thr(stick_thr_us);
                         for (int h = 0; h < NOTCH_N; h++)
                             if (fabsf(gnotch[h].f - f1 * (h + 1)) > 0.3f) {
                                 notch_set(&gnotch[h], f1 * (h + 1), 1000.0f);
@@ -1016,6 +1108,8 @@ int main(void)
                         gn[a] = g[a];
                         for (int h = 0; h < NOTCH_N; h++) gn[a] = notch_apply(&gnotch[h], a, gn[a]);
                     }
+                    if (gres.f == 0.0f) notch_set(&gres, NOTCH_RES_HZ, 1000.0f);
+                    for (int a = 0; a < 2; a++) gn[a] = notch_apply(&gres, a, gn[a]);
                     att.kp = raw_thr_us >= ATT_KP_FLIGHT_US ? ATT_KP_FLIGHT : ATT_KP;
                     acc_lpf_apply(0, s.accel_g, af);
                     attitude_update(&att, gn, af, 0.001f);
