@@ -26,7 +26,7 @@ SETS = {"now": (3, .035, .04, 0), "D25": (3, .035, .04, .00025), "A": (3, .035, 
 FS, H = 250.0, 0.001
 AXES = {"roll": ("u_roll", "gx_dps", "sp_roll"), "pitch": ("u_pitch", "gy_dps", "sp_pitch")}
 LP50 = butter(2, 50, fs=1000, output="sos")
-NOTCH = np.vstack([tf2sos(*iirnotch(f, 3.0, fs=1000)) for f in (74.5, 149.0, 223.5, 62.0)])  # f1 at hover, resonance
+NOTCH = np.vstack([tf2sos(*iirnotch(f, 3.0, fs=1000)) for f in (82.0, 164.0, 246.0, 62.0)])  # f1 at hover, resonance
 LP8 = butter(4, 8.0, fs=1000, output="sos")
 BAND = butter(2, [0.3, 5], "bandpass", fs=1000, output="sos")
 

@@ -250,9 +250,13 @@ uncompensated one, so it follows the thrust, not the voltage.
 ## Filtering
 
 - Gyro, first: three notch filters at f1, 2·f1 and 3·f1 (Q = 3), where the motor
-  frequency follows the throttle request: f1 = −121.2 + 0.1331 × µs (Hz), limited
-  to 30–110 Hz and updated every 10 ms. Fitted from the raw capture of flight 10.
-  The attitude filter uses the gyro at this point.
+  frequency follows the throttle before battery compensation: f1 = −121.9 +
+  0.1331 × µs (Hz), limited to 30–110 Hz and updated every 10 ms. Compensation
+  raises the motor throttle as the pack sags while the motor speed stays, so the
+  throttle sent to the motors would place the notches too high on a drained
+  pack. The slope is from the raw capture of flight 10; the offset is fitted to
+  the hover peaks of flights 23–35 (11.3–12.3 V, typical error 1 Hz). The
+  attitude filter uses the gyro at this point.
 - Gyro, roll and pitch: one more notch, fixed at 62 Hz (Q = 3). A pitch
   vibration stays near 62–64 Hz whatever the throttle (1 kHz captures of
   flights 10 and 11, SD and RAM logs up to flight 33), likely a frame

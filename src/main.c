@@ -101,6 +101,7 @@ static uint32_t gnotch_ms;
 // Raw 1 kHz capture state, set by controller_step (armed with the throttle stick up).
 static bool  raw_cap;
 static float raw_thr_us;
+static float stick_thr_us;                // before battery compensation: follows the motor speed
 
 static float baro_height_cm(void);
 static float acc_body_g[3];              // IMU1 accelerometer, last sample (g)
@@ -486,6 +487,7 @@ static void controller_step(const float gyro_dps[3])
     if (arming_armed() && !was_armed) { rig_log_clear(); flightlog_clear(); flightlog_raw_clear(); flightlog_idcap_clear(); }
     raw_cap = arming_armed() && sticks.throttle > 0;
     raw_thr_us = thr_us;
+    stick_thr_us = ARM_RUN_MIN_US + sticks.throttle_ref * (MOTOR_MAX_US - ARM_RUN_MIN_US);
     was_armed = arming_armed();
     static uint32_t fl_tick;
     if (++fl_tick >= FLIGHTLOG_MS) {
@@ -1003,7 +1005,7 @@ int main(void)
                     float af[3], gn[3];
                     if ((uint32_t)(now - gnotch_ms) >= 10u) {            // follow the throttle
                         gnotch_ms = now;
-                        float f1 = notch_f1_from_thr(raw_thr_us);
+                        float f1 = notch_f1_from_thr(stick_thr_us);
                         for (int h = 0; h < NOTCH_N; h++)
                             if (fabsf(gnotch[h].f - f1 * (h + 1)) > 0.3f) {
                                 notch_set(&gnotch[h], f1 * (h + 1), 1000.0f);
