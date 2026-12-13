@@ -56,7 +56,7 @@ then set a throttle-tracking notch. Same lifetime rules as the flight log
 
 ## Accelerometer low-pass
 
-The attitude filters (IMU1 for the controller, IMU2 for the log) now get the
+The attitude filters (both IMUs averaged for the controller, IMU2 alone for the log) now get the
 accelerometer through a 15 Hz 2nd-order low-pass (`src/estimation/lpf2.h`), and the
 1 g gate is +-0.25 g on the filtered value. Before, only about 1 sample in 10
 passed the gate above 1380 us, so in flight the estimate was almost gyro only.
@@ -89,7 +89,7 @@ needs a FAT32 partition with an MBR table (on a Mac: MS-DOS (FAT), Master Boot R
 | Armed | 250 records per second to that file, throttle stick low included |
 | 1 s after disarm | cuts the file to its length and prepares the next one |
 
-One file per arming, at most 33 minutes. Bench armings make files too. A prepared file that was
+One file per arming, at most 16 minutes. Bench armings make files too. A prepared file that was
 never used is reused at the next power-up. Old logs are never deleted.
 
 **Check before flying:** key `h` or `s` shows `SD log: ready, next LOGnnnn.BIN`, or why it is off.
@@ -104,6 +104,32 @@ arming. The file also holds the gains, the level trim and why the run ended.
 Format version 2 also records the receiver channels as received (`rc_roll`, `rc_pitch`, `rc_thr`,
 `rc_yaw`, `rc_swa` = arm, `rc_swc` = calibration, `rc_swb` = altitude hold, `rc_ch8`..`rc_ch10`),
 `rc_ok` (link up) and `yaw` (deg, drifts). Version 1 files lack these.
+
+Format version 3 (256-byte records; 1 and 2 have 128) also stores every 1 kHz sample of both IMUs,
+and the gyro bias of each in the header. They are converted to `logs/imu/flight_NN.csv`, about
+10 MB per 100 s, not committed:
+
+| Column | |
+|---|---|
+| `ms` | time since arming, as in the flight's CSV |
+| `t1_us`, `t2_us` | when IMU1 and IMU2 were read, microseconds, wraps at 65536 |
+| `ok1`, `ok2` | the read worked (if not, its values are not data) |
+| `new1`, `new2` | the chip had put out a new sample since the last read; 0 = the same one again |
+| `g1x..g1z`, `g2x..g2z` | gyro, deg/s, body axes, boot bias removed, not filtered |
+| `a1x..a1z`, `a2x..a2z` | accelerometer, g, body axes, not filtered, no level trim |
+| `temp1_c`, `temp2_c` | chip temperature, once per 4 rows |
+| `use1`, `use2` | this IMU went into the estimate (both 1 normally; control.md, two IMUs and fallback). 0 in files recorded before the fallback |
+
+The `g1x..` and `g2x..` columns are each chip as read; IMU2 is not turned into IMU1's axes there.
+In the flight CSV, `gx..az` and the angles are the combination that flew, and `i2_*` is IMU2 alone.
+
+Both chips are read back to back at the start of each 1 ms tick. Each runs on its own clock, so a
+sample is up to 1 ms old when read. Key `o` (disarmed, takes 5 s) measures each chip's sample rate
+by the MCU clock and shows how many reads found no new sample.
+
+First measurement (2026-12-13, bench): IMU1 987.4 samples/s, IMU2 1012.8. Read once a millisecond,
+IMU1 therefore repeats about 13 samples a second (`new1` = 0) and IMU2 loses about 13, and the age
+difference between their samples runs through the whole millisecond about 25 times a second.
 
 **Reading it over USB:** plug the board in, disarmed, close any serial terminal, then
 
@@ -121,7 +147,7 @@ transfer; run it again.
 **Power lost while armed** (or right after, before the file is cut): the file stays 64 MB. The
 converter reads up to the last good record; about 0.2 s before the cut is missing.
 
-In flight the loop only copies records into a 32 KB ring; blocks go to the card by DMA, and the
+In flight the loop only copies records into a 64 KB ring; blocks go to the card by DMA, and the
 loop never waits. A card that stalls for more than about 1 s loses records (the converter counts
 them). A write that fails stops the log until the next file.
 
@@ -160,9 +186,32 @@ the command to open them:
 ros2 run plotjuggler plotjuggler -l logs/plot/flight_29.xml
 ```
 
-Tabs: attitude against setpoint, remote sticks and switches, motors and torques, gyro and
-accelerometer, battery and height. Plots for columns a log does not have are left out. Use the time
-slider or the play button at the bottom to step through the flight.
+Tabs: attitude against setpoint, one per control axis (below), remote sticks and switches, motors
+and torques, gyro and accelerometer, battery and height. Plots for columns a log does not have are
+left out. Use the time slider or the play button at the bottom to step through the flight.
+
+**Roll, Pitch and Yaw control.** The board logs only part of what the controller computes, so
+`log2plot.py` rebuilds the rest from the log and the constants at the top of the script (keep them in
+step with `src/controller.c`). SD card logs only: it needs the gains in the header.
+
+| Column (roll; pitch alike) | |
+|---|---|
+| `roll_angle_p_dps` | rate asked for by the angle error (angle P) |
+| `roll_ff_dps` | rate asked for by the stick movement (feedforward) |
+| `roll_rate_sp_dps` | their sum, limited: what the rate loop is told to do |
+| `roll_gyro_dps` | what it measured (50 Hz low-pass; `rate_r` under a clearer name) |
+| `roll_p_us`, `int_r_us`, `roll_d_us` | rate P, I (as logged) and D, in µs of motor command |
+| `tq_r_us` | the total, as logged |
+| `roll_rest_us` | total minus P, I, D: how far the rebuild is off, about 1 µs rms |
+
+| Column (yaw) | |
+|---|---|
+| `yaw_stick_dps`, `yaw_hold_dps` | the two parts of `sp_z`: the stick, and the heading hold correction |
+| `yaw_p_us`, `int_y_us`, `yaw_bias_us` | rate P, I, and the throttle-dependent yaw bias |
+| `yaw_rest_us` | total minus those: near zero unless the yaw torque hit its limit |
+
+The feedforward gain is not in the log. The script takes it from the flight number (0.6 up to flight
+42, then 0.45); `--ff` overrides it.
 
 The tabs come from [scripts/plotjuggler.xml](../scripts/plotjuggler.xml) (PlotJuggler 3 format,
 checked with 3.17.2; not tried with PlotJuggler 4). To change them, edit that file.

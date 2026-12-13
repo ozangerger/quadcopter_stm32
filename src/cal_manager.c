@@ -16,6 +16,9 @@ static bool      active[CAL_NUM_IMUS];      // IMU present
 static bool      ready[CAL_NUM_IMUS];       // bias valid
 static float     bias[CAL_NUM_IMUS][3];
 static float     trim_roll, trim_pitch;
+static float     level[CAL_NUM_IMUS][2];    // each IMU's level trim of the current run
+static bool      has_level[CAL_NUM_IMUS];
+static unsigned  retries[CAL_NUM_IMUS];     // boot restarts after the other IMU was done
 static bool      boot_run;                  // current run is the boot calibration
 
 // SwC trigger state
@@ -33,8 +36,45 @@ static swc_pos_t swc_decode(uint16_t us)
 
 static void start_all(bool with_level)
 {
-    for (int i = 0; i < CAL_NUM_IMUS; i++)
-        if (active[i]) gyrocal_start(&gcal[i], with_level && i == 0);
+    for (int i = 0; i < CAL_NUM_IMUS; i++) {
+        has_level[i] = false;
+        retries[i] = 0;
+        if (active[i]) gyrocal_start(&gcal[i], with_level);
+    }
+}
+
+// The level trim is the mean over the IMUs that measured it, like the accelerometer in flight.
+static void apply_level(void)
+{
+    float r = 0, p = 0;
+    int n = 0;
+    for (int i = 0; i < CAL_NUM_IMUS; i++) {
+        if (!has_level[i]) continue;
+        r += level[i][0];
+        p += level[i][1];
+        n++;
+    }
+    if (!n) return;
+    trim_roll = r / n;
+    trim_pitch = p / n;
+    console_printf("[cal] level trim roll %+.2f pitch %+.2f deg from %d IMU%s (RAM only)\r\n",
+                   trim_roll, trim_pitch, n, n > 1 ? "s" : "");
+}
+
+static void finished(void)
+{
+    if (cal_busy()) return;
+    apply_level();
+    for (int i = 0; i < CAL_NUM_IMUS; i++) has_level[i] = false;
+    boot_run = false;
+}
+
+void cal_abort(int imu)
+{
+    if (!active[imu] || gcal[imu].status != GYROCAL_RUNNING) return;
+    gcal[imu].status = GYROCAL_IDLE;
+    console_printf("[cal] IMU%d calibration abandoned\r\n", imu + 1);
+    finished();
 }
 
 void cal_boot_start(const bool imu_ok[CAL_NUM_IMUS])
@@ -58,21 +98,20 @@ void cal_feed(int imu, const icm_sample_t *s)
         console_printf("[cal] IMU%d gyro bias %+.3f %+.3f %+.3f dps\r\n", imu + 1,
                        bias[imu][0], bias[imu][1], bias[imu][2]);
         if (c->want_level) {
-            trim_roll = c->trim_roll_deg;
-            trim_pitch = c->trim_pitch_deg;
-            console_printf("[cal] level trim roll %+.2f pitch %+.2f deg (RAM only)\r\n",
-                           trim_roll, trim_pitch);
+            level[imu][0] = c->trim_roll_deg;
+            level[imu][1] = c->trim_pitch_deg;
+            has_level[imu] = true;
         }
-    } else if (boot_run && st == GYROCAL_FAIL_MOVED) {
-        gyrocal_start(c, false);                 // boot: keep trying until still
-        return;
+    } else if (boot_run && st == GYROCAL_FAIL_MOVED && !(ready[1 - imu] && ++retries[imu] >= 3)) {
+        gyrocal_start(c, false);                 // boot: keep trying until still, unless only
+        return;                                  // this IMU is the one that never settles
     } else {
         console_printf("[cal] IMU%d %s (std %.2f %.2f %.2f, p2p %.1f %.1f %.1f dps)\r\n",
                        imu + 1, gyrocal_status_str(st),
                        c->last_std[0], c->last_std[1], c->last_std[2],
                        c->last_p2p[0], c->last_p2p[1], c->last_p2p[2]);
     }
-    if (!cal_busy()) boot_run = false;
+    finished();
 }
 
 void cal_rc_update(const ibus_state_t *rc, uint32_t now)

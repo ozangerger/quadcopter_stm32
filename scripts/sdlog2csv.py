@@ -4,7 +4,8 @@
     scripts/sdlog2csv.py /Volumes/FLIGHT/LOG0001.BIN [more files]
 
 Each arming becomes logs/flight_NN.csv, numbered after the highest one there. The extra columns
-gx_dps..az_mg are the unfiltered gyro and accelerometer, mean over each record. Standard library only.
+gx_dps..az_mg are IMU1's unfiltered gyro and accelerometer, mean over each record. From version 3
+every 1 kHz sample of both IMUs goes to logs/imu/flight_NN.csv as well. Standard library only.
 """
 import argparse
 import pathlib
@@ -12,14 +13,17 @@ import re
 import struct
 import sys
 
-REC = 128
-MAGIC, VERSIONS = 0x51A7, (1, 2)
+MAGIC, VERSIONS = 0x51A7, (1, 2, 3)
+REC = {1: 128, 2: 128, 3: 256}           # bytes per record
 HEADER, DATA, END, BARO = 1, 2, 3, 4
 HEAD = struct.Struct("<HBBIII")          # magic, type, version, session, seq, ms
 BARO_EVENT = struct.Struct("<48s8B8f2f4BIIBB2x")   # baro_event_t
 INFO = struct.Struct("<I12f")            # sdlog_info_t
+BIAS = struct.Struct("<6f")              # version 3: gyro bias of IMU1, IMU2, after INFO
 SAMPLE = {1: struct.Struct("<36h3h3h"),  # fl_sample_t, gyro, acc
           2: struct.Struct("<36h3h3h10HHh")}   # ... rc channels, link, yaw
+SAMPLE[3] = SAMPLE[2]
+TICKS = struct.Struct("<48h8H4B2h")      # version 3, after the sample: sdlog_ticks_t
 TAIL = struct.Struct("<48sI")            # why, dropped
 
 # (column, divisor) in the order of fl_sample_t; divisor 0 = integer
@@ -34,16 +38,23 @@ F = [("roll", 10), ("pitch", 10), ("sp_roll", 10), ("sp_pitch", 10), ("gyro_r", 
 # Version 2 adds the receiver channels (us) as received, named after what the firmware uses them for.
 F2 = F + [(n, 0) for n in ("rc_roll", "rc_pitch", "rc_thr", "rc_yaw", "rc_swa", "rc_swc", "rc_swb",
                            "rc_ch8", "rc_ch9", "rc_ch10", "rc_ok")] + [("yaw", 10)]
-COLUMNS = {1: F, 2: F2}
+COLUMNS = {1: F, 2: F2, 3: F2}
+DIV = 4                                  # IMU samples per record
+IMU_COLUMNS = ["ms", "t1_us", "t2_us", "ok1", "ok2", "new1", "new2",
+               *[f"{s}{n}{a}" for n in (1, 2) for s, u in (("g", ""), ("a", "")) for a in "xyz"],
+               "temp1_c", "temp2_c", "use1", "use2"]
 
 
 def segments(path):
     """Yields one dict per arming: info, rows of (ms, raw values), why, dropped, lost."""
     seg, session, last_seq = None, None, None
     with open(path, "rb") as f:
+        head = f.read(HEAD.size)
+        size = REC.get(head[3], 128) if len(head) == HEAD.size else 128    # by the first record's version
+        f.seek(0)
         while True:
-            r = f.read(REC)
-            if len(r) < REC:
+            r = f.read(size)
+            if len(r) < size:
                 break
             magic, kind, version, ses, seq, ms = HEAD.unpack_from(r)
             if magic == 0 and seg:                       # padding after a disarm
@@ -66,11 +77,14 @@ def segments(path):
                 if seg:
                     yield seg
                 seg = {"info": INFO.unpack_from(body), "version": version, "rows": [], "why": None, "dropped": 0,
-                       "lost": 0, "events": []}
+                       "lost": 0, "events": [], "imu": [],
+                       "bias": BIAS.unpack_from(body, INFO.size) if version >= 3 else None}
                 continue
             seg["lost"] += gap
             if kind == DATA:
                 seg["rows"].append((ms, SAMPLE[version].unpack_from(body)))
+                if version >= 3:
+                    seg["imu"].append((ms, TICKS.unpack_from(body, SAMPLE[version].size)))
             elif kind == BARO:
                 seg["events"].append((ms, BARO_EVENT.unpack_from(body)))
             elif kind == END:
@@ -94,7 +108,35 @@ def event_lines(ms, v):
     return out
 
 
+def imu_rows(seg):
+    """Every IMU sample: gyro in deg/s with the boot bias removed, accel in g, body axes."""
+    bias = seg["bias"]
+    for ms, v in seg["imu"]:
+        lsb, t_us, flags, temp = v[:48], v[48:56], v[56:60], v[60:62]
+        for k in range(DIV):
+            f = flags[k]
+            row = [ms - (DIV - 1 - k), t_us[2 * k], t_us[2 * k + 1], f & 1, f >> 1 & 1, f >> 2 & 1, f >> 3 & 1]
+            for i in range(2):
+                s = lsb[12 * k + 6 * i:12 * k + 6 * i + 6]
+                row += [f"{s[a] / 16.4 - bias[3 * i + a]:.3f}" for a in range(3)]
+                row += [f"{s[a] / 2048:.4f}" for a in range(3, 6)]
+            yield row + [f"{temp[0] / 100:.2f}", f"{temp[1] / 100:.2f}", f >> 4 & 1, f >> 5 & 1]
+
+
+def write_imu_csv(seg, source, out):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "x") as f:
+        f.write(f"# every IMU sample of {source}. g1/a1 = IMU1 gyro (deg/s) and accel (g), body axes FRD,"
+                " not filtered. t1_us, t2_us: read time, wraps at 65536."
+                " use1, use2: went into the estimate (both 0 before this was logged).\n")
+        f.write("# gyro bias removed, IMU1 %+.4f %+.4f %+.4f, IMU2 %+.4f %+.4f %+.4f deg/s\n" % seg["bias"])
+        f.write(",".join(IMU_COLUMNS) + "\n")
+        for row in imu_rows(seg):
+            f.write(",".join(map(str, row)) + "\n")
+
+
 def write_csv(seg, source, out):
+    """Writes the flight's CSV at `out` and, from version 3, the IMU samples in imu/ beside it."""
     period, *g = seg["info"]
     columns = COLUMNS[seg["version"]]
     why = seg["why"] or "not recorded (power lost or card write failed)"
@@ -109,6 +151,8 @@ def write_csv(seg, source, out):
         for ms, v in seg["rows"]:
             f.write(f"F,{ms}," + ",".join(str(x) if not d else f"{x / d:.{2 if d == 100 else 1}f}"
                                           for x, (_, d) in zip(v, columns)) + "\n")
+    if seg["imu"]:
+        write_imu_csv(seg, source, pathlib.Path(out).parent / "imu" / pathlib.Path(out).name)
 
 
 def next_number(folder):

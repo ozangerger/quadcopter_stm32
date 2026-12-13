@@ -6,6 +6,7 @@
 // Bank 0 registers
 #define REG_DEVICE_CONFIG  0x11
 #define REG_TEMP_DATA1     0x1D   // TEMP, ACCEL X/Y/Z, GYRO X/Y/Z follow: 14 bytes, big-endian
+#define REG_INT_STATUS     0x2D   // bit 3: data ready, cleared by reading; 0x2B-0x2C lie between
 #define REG_PWR_MGMT0      0x4E
 #define REG_GYRO_CONFIG0   0x4F
 #define REG_ACCEL_CONFIG0  0x50
@@ -14,6 +15,7 @@
 
 #define ACCEL_LSB_PER_G    2048.0f   // +-16 g
 #define GYRO_LSB_PER_DPS   16.4f     // +-2000 dps
+#define INT_DATA_RDY       0x08
 
 static void cs(icm_dev_t *d, bool active)
 {
@@ -32,8 +34,8 @@ static bool write_reg(icm_dev_t *d, uint8_t reg, uint8_t val)
 
 static bool read_regs(icm_dev_t *d, uint8_t reg, uint8_t *buf, unsigned n)
 {
-    uint8_t tx[16] = { reg | 0x80 };
-    uint8_t rx[16];
+    uint8_t tx[24] = { reg | 0x80 };
+    uint8_t rx[24];
     if (n > sizeof(rx) - 1) return false;
     cs(d, true);
     bool ok = spi_transfer(d->spi, tx, rx, n + 1);
@@ -76,8 +78,9 @@ bool icm_init(icm_dev_t *d)
 
 bool icm_read(icm_dev_t *d, icm_sample_t *s)
 {
-    uint8_t b[14];
+    uint8_t b[REG_INT_STATUS - REG_TEMP_DATA1 + 1];   // data, then the status, in one burst
     if (!read_regs(d, REG_TEMP_DATA1, b, sizeof(b))) return false;
+    s->fresh = b[sizeof(b) - 1] & INT_DATA_RDY;
 
     s->temp_raw = (int16_t)((b[0] << 8) | b[1]);
     for (int i = 0; i < 3; i++) {
@@ -94,6 +97,12 @@ bool icm_read(icm_dev_t *d, icm_sample_t *s)
     rotate(&d->map, g, s->gyro_dps);
     s->temp_c = s->temp_raw / 132.48f + 25.0f;
     return true;
+}
+
+bool icm_data_ready(icm_dev_t *d)
+{
+    uint8_t st = 0;
+    return read_regs(d, REG_INT_STATUS, &st, 1) && (st & INT_DATA_RDY);
 }
 
 bool icm_debug_read(icm_dev_t *d, uint8_t reg, uint8_t *rx, unsigned n)

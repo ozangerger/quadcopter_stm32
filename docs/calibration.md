@@ -103,7 +103,8 @@ boot and kept in RAM only.
 3. If still: bias = mean of each gyro axis. Sanity limit |bias| < 5 °/s per axis.
    Above that, report a sensor fault.
 4. If it moved: discard the samples and start again (boot) or report failure
-   (on demand).
+   (on demand). At boot, if one IMU has its bias and the other still fails after
+   two more tries, the other is given up and flight goes on with one (control.md).
 
 The board does not need to be level for this, only still. Props do not need to
 be removed (motors are not running), but the battery may be in or out.
@@ -121,7 +122,8 @@ Measures how far the board sits from level in the frame. Without it, angle-mode
 2. Trigger with SwC down (see section 4).
 3. Run the gyro bias routine first (same 2 s window, same stillness checks).
 4. Average accel over the window and compute roll and pitch trim angles from the
-   gravity vector.
+   gravity vector, for each IMU (IMU2 turned into IMU1's axes). The trim is the
+   mean of the two, or the one that worked.
 5. Reject if the trim is over 10° (not on a level surface, or the board is
    mounted wrong). Reject if the accel magnitude is off by more than 0.05 g.
 6. Save roll/pitch trim to MCU flash (config sector, with a CRC).

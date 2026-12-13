@@ -127,10 +127,10 @@ constants at the top of `src/controller.c`.
 | Max roll/pitch rate setpoint  | 150 °/s                        |
 | Max yaw rate setpoint         | 90 °/s                         |
 | Angle loop P                  | 3 (rad/s per rad)              |
-| Angle feedforward             | 0.6                            |
-| Roll/pitch rate P             | 0.035                          |
+| Angle feedforward             | 0.45                           |
+| Roll/pitch rate P             | 0.040                          |
 | Roll/pitch rate I             | 0.04                           |
-| Roll/pitch rate D             | 0.00025                        |
+| Roll/pitch rate D             | 0.0005                         |
 | Yaw rate P                    | 0.2                            |
 | Yaw rate I                    | 0.05                           |
 | Yaw rate D                    | 0                              |
@@ -139,9 +139,9 @@ constants at the top of `src/controller.c`.
 | Yaw output limit (before the yaw bias) | ±0.2 (keeps yaw from starving roll/pitch) |
 
 Why these values: roll/pitch D was off after it amplified a 40 Hz pitch
-vibration. It is back at a small 0.00025, which the model under "Motor lag"
-predicts adds a little phase margin; if the motors run warm or buzz, set it to
-0. 0.0005 (flight 33) flew fine but put 9–13 µs rms of noise above 20 Hz on the
+vibration. It came back at a small 0.00025, which the model under "Motor lag"
+predicts adds a little phase margin, and is 0.0005 since flight 43; if the
+motors run warm or buzz, go back to 0.00025. 0.0005 before the notches (flight 33) flew fine but put 9–13 µs rms of noise above 20 Hz on the
 motor commands, against 3 µs without D. Yaw P went from 0.1 to 0.2 against a steady drift of about −24 °/s.
 The roll/pitch I limit covers a centre of gravity about 1.5 cm toward the
 rear-right. The model estimate for roll/pitch P was ~0.02 (a ~10 rad/s loop with
@@ -197,9 +197,18 @@ sticks ─> angle loop,  ─> rate setpoint ─> rate PID ─> yaw bias/limit �
 
 ### Angle loop (outer, 1 kHz, roll and pitch)
 
-- P controller on the angle error, plus feedforward: 0.6 × the rate of change of
+- P controller on the angle error, plus feedforward: 0.45 × the rate of change of
   the angle setpoint (10 Hz low-pass), so a stick move does not have to wait for
-  an angle error to build up. The sum is limited to ±150 °/s.
+  an angle error to build up. The sum is limited to ±150 °/s. It was 0.6 up to
+  flight 42: there, quick pitch moves (about 14.5°) went 1.1° past the command.
+  The model of "Motor lag" (which predicts 1.3° at 0.6) gives no overshoot at
+  0.45, and 0.40 s instead of 0.35 s to reach 90% of the move.
+- Roll and pitch rate P went from 0.035 to 0.040 and D from 0.00025 to 0.0005
+  at the same time. In the model the two changes together give no overshoot,
+  0.41 s to 90%, and about 8% less angle error replaying flight 42; the motor
+  correction grows by about 1.3 µs rms, mostly from D. Flight 43 flew well,
+  motors no warmer than before, ripple above 20 Hz 4.7 µs (3–4 before). It had
+  no quick pitch moves, so the overshoot is still to be checked in flight.
 - Roll/pitch sticks set the target angle, max 30°.
 - Yaw: heading hold (below).
 
@@ -253,8 +262,8 @@ uncompensated one, so it follows the thrust, not the voltage.
 
 ## Attitude estimation
 
-- Mahony complementary filter on a quaternion, 1 kHz, on IMU1. IMU2 runs its own
-  copy for the flight log only.
+- Mahony complementary filter on a quaternion, 1 kHz, fed with both IMUs
+  averaged (below). IMU2 alone also runs its own copy for the flight log.
 - Gyro integrated after bias removal (see calibration.md) and the notch filters.
 - The accelerometer (15 Hz 2nd-order low-pass) corrects roll/pitch drift. Gain
   1.0 on the ground and 0.1 from a 1300 µs throttle request, because in flight
@@ -262,6 +271,38 @@ uncompensated one, so it follows the thrust, not the voltage.
 - The correction is ignored when the filtered |accel| is outside 1 g ± 0.25 g.
 - No magnetometer: the heading is relative and drifts slowly (see heading hold).
 - Level trim from calibration is applied to the output angles.
+
+### Two IMUs and fallback
+
+`src/estimation/imu_fusion.c`, PC test `tests/imufusion/run.sh`.
+
+- IMU2 is turned into IMU1's axes by a fixed rotation (about -0.76, -0.17,
+  -0.09 deg around x, y, z: how the two are soldered, measured in flight 41).
+- Each has its own gyro bias removed. Gyro and accelerometer are then averaged;
+  the controller, attitude filter, altitude hold and logs all use that.
+- A faulty IMU is left out and the other carries on alone, whichever it is.
+  A doubtful sample is skipped at once; it becomes a fault after:
+
+| Fault | Detected by | Latched after |
+|---|---|---|
+| not answering | SPI transfer fails | 5 ms |
+| invalid data | a value of -32768, or all zeros / all ones | 20 ms |
+| frozen | the same 12 bytes | 50 ms |
+| no new samples | data-ready flag not set | 20 ms |
+
+- A faulty IMU stays out while armed. Disarmed, it comes back after 1 s of good data.
+- If both answer normally but differ (gyro by over 20 deg/s for 200 ms, or
+  accelerometer by over 0.5 g for 500 ms; flight 41 peaked at 11 deg/s and
+  0.29 g), one is dropped. Two sensors cannot outvote each other, so this is a
+  judgement: on the ground the one reading about zero is kept; for the
+  accelerometer the one nearer 1 g; otherwise the less noisy one, and if that
+  does not decide it, IMU1.
+- Arming: allowed with one IMU faulty or missing (the blue LED blinks at 10 Hz,
+  the console says which), refused while the two disagree. With no usable IMU
+  there is no estimate; armed, the quad disarms after 20 ms.
+- Falling back from two IMUs to one shifts the accelerometer by half the
+  difference between them (about 0.35 deg of roll on this board); the accel
+  correction takes that in over several seconds.
 
 ## Timing
 

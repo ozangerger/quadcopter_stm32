@@ -3,4 +3,5 @@ third_party/
 .vscode/
 __pycache__/
 logs/sd/
+logs/imu/
 logs/plot/

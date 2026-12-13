@@ -46,6 +46,9 @@ The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 | 38 | `flight_38.csv` | 4 | 273 s | 11.83 → 11.80 | radio link lost | bench, never above 1208 µs (tachometer timing); baro stepped -66 m at 12 s and stayed |
 | 39 | `flight_39.csv` | 4 | 182 s | 11.80 → 11.77 | SwA | bench, never above 1160 µs |
 | 40 | `flight_40.csv` | 4 | 76 s | 12.40 → 12.07 | SwA | first flight after redoing the ESC calibration; altitude hold about 48 s |
+| 41 | `flight_41.csv` | 4 | 122 s | 12.22 → 11.80 | SwA | first log with every 1 kHz sample of both IMUs (`logs/imu/`), IMU1 flying |
+| 42 | `flight_42.csv` | 4 | 109 s | 11.93 → 11.63 | SwA | first flight on both IMUs averaged, with fallback: both used on every sample; much more pitch stick than earlier flights |
+| 43 | `flight_43.csv` | 4 | 67 s | 12.42 → 12.23 | SwA | first flight with stick feedforward 0.45, roll/pitch rate P 0.040 and D 0.0005; altitude hold 10 s |
 
 ## High-rate captures
 

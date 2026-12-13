@@ -43,6 +43,7 @@
 #include "estimation/notch.h"
 #include "estimation/alt_hold.h"
 #include "estimation/baro_guard.h"
+#include "estimation/imu_fusion.h"
 #include "cal_manager.h"
 #include "watchdog.h"
 #include "estimation/attitude.h"
@@ -74,6 +75,9 @@ typedef enum { MODE_BODY, MODE_RAW, MODE_NOISE, MODE_RC, MODE_ATT, MODE_MIX, MOD
 
 static attitude_t att;
 static attitude_t att2;           // IMU2's own filter, only for the flight log
+static imuf_t   imufusion;        // health of the two IMUs and their combination
+static unsigned imu_used;         // which went into the last tick: bit 0 IMU1, bit 1 IMU2
+static uint32_t imu_reads[2], imu_stale[2];   // reads, and those without a new sample
 
 // Accelerometer low-pass in front of the attitude filters: motor vibration is
 // far above 15 Hz and, unfiltered, it made the 1 g gate reject almost every sample.
@@ -105,12 +109,12 @@ static float raw_thr_us;
 static float stick_thr_us;                // before battery compensation: follows the motor speed
 
 static float baro_height_cm(void);
-static float acc_body_g[3];              // IMU1 accelerometer, last sample (g)
+static float acc_body_g[3];              // accelerometer as used, last sample (g)
 #define DEG2RAD_F 0.017453293f
 static althold_t alt;                    // fused height / climb rate and the altitude hold
 static uint32_t baro_last_ms;            // millis() of the last barometer sample
 #define ALT_SW_CH 6                      // CH7: altitude hold on above 1700 us
-// Accelerometer of IMU1 summed over one log period (flight log diagnostics).
+// Accelerometer as used, summed over one log period (flight log diagnostics).
 static struct { float sum[3], nsum, nsq; unsigned n, used; } facc;
 static void facc_add(const float a[3], bool used)
 {
@@ -192,6 +196,25 @@ static void imus_init(void)
         memset(&win[i], 0, sizeof(win[i]));
         memset(&noise[i], 0, sizeof(noise[i]));
     }
+    bool present[NUM_IMUS] = { imus[0].ok, imus[1].ok };
+    imuf_init(&imufusion, present);
+    imu_used = 0;
+}
+
+// Each chip's own sample rate by the MCU clock: its data-ready flag, polled far faster than it sets.
+static void print_odr(void)
+{
+    unsigned n[NUM_IMUS] = { 0 };
+    for (int i = 0; i < NUM_IMUS; i++) if (imus[i].ok) icm_data_ready(&imus[i]);    // drop what is pending
+    uint32_t t0 = micros();
+    while (micros() - t0 < 5000000u) {
+        watchdog_feed();
+        for (int i = 0; i < NUM_IMUS; i++) if (imus[i].ok && icm_data_ready(&imus[i])) n[i]++;
+    }
+    motors_heartbeat();
+    for (int i = 0; i < NUM_IMUS; i++)
+        console_printf("IMU%d: %.1f samples/s; %lu of %lu reads had no new sample since boot\r\n", i + 1,
+                       n[i] / 5.0f, (unsigned long)imu_stale[i], (unsigned long)imu_reads[i]);
 }
 
 static void print_status(void)
@@ -220,10 +243,13 @@ static void print_status(void)
                        i + 1, imus[i].name, i == 0 ? 1 : 4, imus[i].whoami,
                        imus[i].ok ? "OK" : "FAIL");
     }
+    for (int i = 0; i < NUM_IMUS; i++)
+        console_printf("  IMU%d health: %s%s\r\n", i + 1, imuf_health_str(imuf_health(&imufusion, i)),
+                       imu_used & (1u << i) ? ", in use" : ", NOT in use");
     cal_print_status();
     console_printf("  SD log: %s\r\n", sdlog_status());
     console_printf("  battery %.2f V (%s)\r\n", battery_volts(), battery_state_str(battery_state()));
-    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  u baro  s sd card  l flight log  g raw capture  k id capture  h help  (DFU! = bootloader)\r\n"
+    console_printf("Keys: b body  r raw  n noise  c rc  a attitude  p pause  i re-init  d dump  m mix  v battery  u baro  s sd card  o imu rates  l flight log  g raw capture  k id capture  h help  (DFU! = bootloader)\r\n"
                    "Body axes: x forward, y right, z down. Flat and still: accel ~ (0, 0, -1) g\r\n\r\n");
 }
 
@@ -528,9 +554,22 @@ static void controller_step(const float gyro_dps[3])
 
 // SD card log: the whole armed time, stick low included. `gyro` is notch filtered (as the
 // controller sees it), `raw_gyro` and `accel` are only bias corrected.
-static void sd_log_step(const float gyro[3], const float raw_gyro[3], const float accel[3])
+// One IMU's sample as read, into the SD log's form: body axes, still in LSB.
+static void tick_add(sdlog_tick_t *t, int i, const imu_axis_map_t *m, const icm_sample_t *s, uint32_t us)
 {
-    if (!sdlog_accumulate(raw_gyro, accel)) return;
+    for (int k = 0; k < 3; k++) {
+        int g = m->sign[k] * s->gyro_raw[m->axis[k]], a = m->sign[k] * s->accel_raw[m->axis[k]];
+        t->imu[i].g[k] = (int16_t)(g > 32767 ? 32767 : g);
+        t->imu[i].a[k] = (int16_t)(a > 32767 ? 32767 : a);
+    }
+    t->t_us[i] = (uint16_t)us;
+    t->temp[i] = (int16_t)(s->temp_c * 100.0f);
+    t->flags |= (uint8_t)((1u << i) | (s->fresh ? 4u << i : 0));
+}
+
+static void sd_log_step(const float gyro[3], const float raw_gyro[3], const float accel[3], const sdlog_tick_t *tick)
+{
+    if (!sdlog_accumulate(raw_gyro, accel, tick)) return;
     float r, p, y, tr, tp;
     attitude_euler_deg(&att, &r, &p, &y);
     cal_level_trim(&tr, &tp);
@@ -554,6 +593,13 @@ static void sd_log_update(uint32_t now)
             info.kp[i] = ctrl.gains.kp[i]; info.ki[i] = ctrl.gains.ki[i]; info.kd[i] = ctrl.gains.kd[i];
         }
         cal_level_trim(&info.trim_roll, &info.trim_pitch);
+        for (int i = 0; i < NUM_IMUS; i++) {
+            static const float zero[3];
+            float minus[3];
+            if (!cal_gyro_ready(i)) continue;
+            cal_correct_gyro(i, zero, minus);
+            for (int k = 0; k < 3; k++) info.gyro_bias[i][k] = -minus[k];
+        }
         sdlog_start(&info, now);
     }
     if (!armed && was) sdlog_stop(arming_last_disarm(), now);
@@ -877,7 +923,7 @@ static void handle_key(int c)
     }
     if (test) { motor_test_on(); return; }
     if (cal)  { escal_start(); return; }
-    if (arming_armed() && c && strchr("idfh?", c)) return;             // would disturb the loop
+    if (arming_armed() && c && strchr("idfho?", c)) return;             // would disturb the loop
     if (motor_test_key(c)) return;
 
     switch (c) {
@@ -893,6 +939,7 @@ static void handle_key(int c)
     case 'm': mode = MODE_MIX;   break;
     case 'v': mode = MODE_VBAT;  break;
     case 's': if (!arming_armed()) sd_probe(); break;
+    case 'o': if (!arming_armed()) print_odr(); break;
     case 'u': mode = MODE_BARO; baro_ref_n = 0; if (!baro_ok() && !arming_armed()) baro_init(); break;
     case 'p': mode = MODE_PAUSE; console_printf("paused\r\n"); break;
     case 'i': imus_init(); print_status(); break;
@@ -969,7 +1016,9 @@ static const char *arm_blocker(void)
 {
     if (mt_active || ec_state != EC_IDLE) return "motor test or ESC calibration running";
     if (cal_busy()) return "calibrating";
-    if (!cal_gyro_ready(0) || !att.initialised) return "gyro not calibrated";
+    for (int i = 0; i < NUM_IMUS; i++)      // which of the two is right is a guess: stay down
+        if (imuf_health(&imufusion, i) == IMUF_DISAGREES) return "IMUs disagree";
+    if (!imu_used || !att.initialised) return "gyro not calibrated";
     float r, p, y, tr, tp;
     attitude_euler_deg(&att, &r, &p, &y);
     cal_level_trim(&tr, &tp);
@@ -1034,7 +1083,9 @@ int main(void)
     vbat_init();
     __enable_irq();
     if (watchdog_take_bootloader_request()) reboot_to_bootloader();
+    static const bool no_imus[NUM_IMUS];
     if (!fault_safe_mode()) imus_init();
+    else imuf_init(&imufusion, no_imus);
     baro_init();
     if (!fault_safe_mode()) sdlog_prepare();      // before the gyro calibration: it blocks
     bool imu_ok[NUM_IMUS] = { imus[0].ok, imus[1].ok };
@@ -1079,65 +1130,107 @@ int main(void)
         static bool healthy;
         if (!healthy && now > 5000) { healthy = true; fault_mark_healthy(); }
 
-        // 1 kHz: read both IMUs
+        // 1 kHz: read both IMUs, back to back so that their samples are as close in time as they
+        // can be, then use them
+        icm_sample_t smp[NUM_IMUS];
+        bool got[NUM_IMUS] = { false };
+        sdlog_tick_t tick = { 0 };
         for (int i = 0; i < NUM_IMUS; i++) {
             if (!imus[i].ok) continue;
-            icm_sample_t s;
-            if (icm_read(&imus[i], &s)) {
-                accumulate(&win[i], &s);
-                accumulate(&noise[i], &s);
-                if (i == 0) vib_sample(&s);
-                cal_feed(i, &s);
-                if (i == 0 && cal_gyro_ready(0)) {       // IMU1 drives the estimate
-                    float g[3];
-                    cal_correct_gyro(0, s.gyro_dps, g);
-                    float af[3], gn[3];
-                    if ((uint32_t)(now - gnotch_ms) >= 10u) {            // follow the throttle
-                        gnotch_ms = now;
-                        float f1 = notch_f1_from_thr(stick_thr_us);
-                        for (int h = 0; h < NOTCH_N; h++)
-                            if (fabsf(gnotch[h].f - f1 * (h + 1)) > 0.3f) {
-                                notch_set(&gnotch[h], f1 * (h + 1), 1000.0f);
-                                float *dst = (float *)&gnotch2[h];            // same coefficients, own state
-                                const float *src = (const float *)&gnotch[h];
-                                for (int i = 0; i < 5; i++) dst[i] = src[i];
-                                gnotch2[h].f = gnotch[h].f;
-                            }
-                    }
-                    for (int a = 0; a < 3; a++) {
-                        gn[a] = g[a];
-                        for (int h = 0; h < NOTCH_N; h++) gn[a] = notch_apply(&gnotch[h], a, gn[a]);
-                    }
-                    if (gres.f == 0.0f) notch_set(&gres, NOTCH_RES_HZ, 1000.0f);
-                    for (int a = 0; a < 2; a++) gn[a] = notch_apply(&gres, a, gn[a]);
-                    att.kp = raw_thr_us >= ATT_KP_FLIGHT_US ? ATT_KP_FLIGHT : ATT_KP;
-                    acc_lpf_apply(0, s.accel_g, af);
-                    attitude_update(&att, gn, af, 0.001f);
-                    facc_add(s.accel_g, att.accel_used);
-                    for (int k = 0; k < 3; k++) acc_body_g[k] = s.accel_g[k];
-                    if (raw_cap) flightlog_raw_add(g, s.accel_g, raw_thr_us, gn[1]);
-                    controller_step(gn);
-                    sd_log_step(gn, g, s.accel_g);
-                    if (raw_cap) flightlog_idcap_add(g, s.accel_g, raw_thr_us, motor_cmd, &ctrl_out);
-                }
-                if (i == 1 && cal_gyro_ready(1)) {       // IMU2: log-only second opinion
-                    float g2[3];
-                    cal_correct_gyro(1, s.gyro_dps, g2);
-                    float af2[3];
-                    acc_lpf_apply(1, s.accel_g, af2);
-                    float g2n[3];
-                    for (int a = 0; a < 3; a++) {
-                        g2n[a] = g2[a];
-                        for (int h = 0; h < NOTCH_N; h++) g2n[a] = notch_apply(&gnotch2[h], a, g2n[a]);
-                    }
-                    att2.kp = raw_thr_us >= ATT_KP_FLIGHT_US ? ATT_KP_FLIGHT : ATT_KP;
-                    attitude_update(&att2, g2n, af2, 0.001f);
-                }
-            } else {
+            // A chip that stopped answering costs a 2 ms timeout per try: leave it alone in flight.
+            if (arming_armed() && imuf_health(&imufusion, i) == IMUF_NO_REPLY) continue;
+            uint32_t t_us = micros();
+            got[i] = icm_read(&imus[i], &smp[i]);
+            if (!got[i]) {
                 win[i].read_errors++;
                 noise[i].read_errors++;
+                continue;
             }
+            tick_add(&tick, i, &imus[i].map, &smp[i], t_us);
+            imu_reads[i]++;
+            if (!smp[i].fresh) imu_stale[i]++;
         }
+
+        imuf_in_t in[NUM_IMUS] = { 0 };
+        for (int i = 0; i < NUM_IMUS; i++) {
+            if (!got[i]) continue;
+            const icm_sample_t *s = &smp[i];
+            accumulate(&win[i], s);
+            accumulate(&noise[i], s);
+            if (i == 0) vib_sample(s);
+            icm_sample_t c = *s;                        // level trim in IMU1's axes
+            imuf_align(i, s->accel_g, c.accel_g);
+            cal_feed(i, &c);
+            in[i].got = true;
+            in[i].fresh = s->fresh;
+            for (int k = 0; k < 3; k++) {
+                in[i].raw[k] = s->gyro_raw[k];
+                in[i].raw[3 + k] = s->accel_raw[k];
+                in[i].accel[k] = s->accel_g[k];
+            }
+            in[i].calibrated = cal_gyro_ready(i);
+            if (in[i].calibrated) cal_correct_gyro(i, s->gyro_dps, in[i].gyro);
+        }
+
+        // Both IMUs averaged, or the one that works.
+        float g[3], acc[3];
+        imuf_health_t before[NUM_IMUS];
+        for (int i = 0; i < NUM_IMUS; i++) before[i] = imuf_health(&imufusion, i);
+        imu_used = imuf_step(&imufusion, in, arming_armed(), g, acc);
+        tick.flags |= (uint8_t)(imu_used << 4);
+        for (int i = 0; i < NUM_IMUS; i++) {
+            imuf_health_t h = imuf_health(&imufusion, i);
+            if (h != before[i]) console_printf("IMU%d: %s\r\n", i + 1, imuf_health_str(h));
+            if (h != IMUF_OK && h != IMUF_DISAGREES) cal_abort(i);    // also one started since
+        }
+
+        float log_gyro[3], log_raw[3];
+        if (imu_used) {
+            float af[3], gn[3];
+            if ((uint32_t)(now - gnotch_ms) >= 10u) {            // follow the throttle
+                gnotch_ms = now;
+                float f1 = notch_f1_from_thr(stick_thr_us);
+                for (int h = 0; h < NOTCH_N; h++)
+                    if (fabsf(gnotch[h].f - f1 * (h + 1)) > 0.3f) {
+                        notch_set(&gnotch[h], f1 * (h + 1), 1000.0f);
+                        float *dst = (float *)&gnotch2[h];            // same coefficients, own state
+                        const float *src = (const float *)&gnotch[h];
+                        for (int i = 0; i < 5; i++) dst[i] = src[i];
+                        gnotch2[h].f = gnotch[h].f;
+                    }
+            }
+            for (int a = 0; a < 3; a++) {
+                gn[a] = g[a];
+                for (int h = 0; h < NOTCH_N; h++) gn[a] = notch_apply(&gnotch[h], a, gn[a]);
+            }
+            if (gres.f == 0.0f) notch_set(&gres, NOTCH_RES_HZ, 1000.0f);
+            for (int a = 0; a < 2; a++) gn[a] = notch_apply(&gres, a, gn[a]);
+            att.kp = raw_thr_us >= ATT_KP_FLIGHT_US ? ATT_KP_FLIGHT : ATT_KP;
+            acc_lpf_apply(0, acc, af);
+            attitude_update(&att, gn, af, 0.001f);
+            facc_add(acc, att.accel_used);
+            for (int k = 0; k < 3; k++) acc_body_g[k] = acc[k];
+            if (raw_cap) flightlog_raw_add(g, acc, raw_thr_us, gn[1]);
+            controller_step(gn);
+            for (int a = 0; a < 3; a++) { log_gyro[a] = gn[a]; log_raw[a] = g[a]; }
+            if (raw_cap) flightlog_idcap_add(g, acc, raw_thr_us, motor_cmd, &ctrl_out);
+        }
+
+        // IMU2 on its own: a second opinion for the flight log.
+        if (got[1] && in[1].calibrated) {
+            float g2[3], a2[3], af2[3], g2n[3];
+            imuf_align(1, in[1].gyro, g2);
+            imuf_align(1, in[1].accel, a2);
+            acc_lpf_apply(1, a2, af2);
+            for (int a = 0; a < 3; a++) {
+                g2n[a] = g2[a];
+                for (int h = 0; h < NOTCH_N; h++) g2n[a] = notch_apply(&gnotch2[h], a, g2n[a]);
+            }
+            att2.kp = raw_thr_us >= ATT_KP_FLIGHT_US ? ATT_KP_FLIGHT : ATT_KP;
+            attitude_update(&att2, g2n, af2, 0.001f);
+        }
+
+        if (imu_used) sd_log_step(log_gyro, log_raw, acc, &tick);
 
         if (now % 20 == 0) battery_update(now);
         rig_dump_tick();
@@ -1182,7 +1275,7 @@ int main(void)
 
         // LEDs: red = all IMUs OK; blue = heartbeat: 1 Hz normal, 4 Hz while
         // calibrating, 10 Hz when armed or if an IMU failed.
-        bool all_ok = imus[0].ok && imus[1].ok;
+        bool all_ok = imuf_health(&imufusion, 0) == IMUF_OK && imuf_health(&imufusion, 1) == IMUF_OK;
         // Red LED: on = IMUs OK; blinking = battery low (slow) or critical (fast).
         batt_state_t batt = battery_state();
         gpio_write(LED_GREEN_PORT, LED_GREEN_PIN,
