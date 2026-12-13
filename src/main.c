@@ -479,7 +479,7 @@ static void controller_step(const float gyro_dps[3])
                      && (rig_active() ? rig_integrator_allowed() && thr_us >= RIG_I_MIN_THR_US
                                       : thr_us >= FLIGHT_I_MIN_THR_US
                                         && fabsf(r - tr) < 20.0f && fabsf(p - tp) < 20.0f);
-    controller_update(&ctrl, r - tr, p - tp, gyro_dps, &sticks, integrate, 0.001f, &ctrl_out);
+    controller_update(&ctrl, r - tr, p - tp, y, gyro_dps, &sticks, integrate, 0.001f, &ctrl_out);
     ctrl_ms = millis();
 
     static uint32_t log_tick;

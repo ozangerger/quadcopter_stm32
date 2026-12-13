@@ -42,6 +42,7 @@ The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 | 34 | `flight_34.csv` | 4 | 36 s | 12.15 → 11.98 | SwA | rate D 0.00025 and fixed 62 Hz notch: motor noise less than half of flight 33; motors and ESCs 35–40 °C |
 | 35 | `flight_35.csv` | 4 | 64 s | 12.08 → 11.83 | SwA | motor screws with washers and threadlocker (one had fallen out, others loose); good flight, 48 s airborne |
 | 36 | `flight_36.csv` | 4 | 101 s | 12.27 → 11.91 | SwA | notch driven by throttle before battery compensation; 23 s altitude hold; lifted on cancelling the hold (stick moved up with the switch); motors about 50 °C, ESCs 40 °C |
+| 37 | `flight_37.csv` | 4 | 86 s | 12.01 → 11.68 | SwA | first flight with heading hold (3.5° change in 51 s hands off the yaw stick) and full-stick throttle 1650 µs (hover stick about 1750); barometer drifted down to −13 m |
 
 ## High-rate captures
 

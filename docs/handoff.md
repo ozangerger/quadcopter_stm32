@@ -10,7 +10,7 @@ Current priority: [stabilization_plan.md](stabilization_plan.md).
   described in control.md and have been flown (flights 8, 12–23 and 25–29 are tabs in
   the report artifact "Quadcopter Test Reports"; tests 9–11 were dropped from it to stay under the
   256 KB page limit).
-- Limits in use: average throttle 1590 µs at 11.1 V (scaled by battery voltage), per motor
+- Limits in use: average throttle 1650 µs at 11.1 V (scaled by battery voltage), per motor
   1700 µs. SwA up stops everything; tilt > 45°, roll/pitch rate > 250 °/s, link loss, gyro loss
   and motor stall disarm.
 - Main remaining difficulty: altitude. In flight 27 the pilot moved the throttle 40–60 µs in
