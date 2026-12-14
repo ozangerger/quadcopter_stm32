@@ -151,6 +151,41 @@ off, then adds D, then I; gains changed on the rig last until reboot.
 Yaw needs a higher gain because yaw torque comes only from prop drag: about
 3 rad/s² per 0.1 output, against ~55 rad/s² for roll.
 
+### Delay predictor (disabled)
+
+A second controller set for roll and pitch, flown in flights 44 to 48. It is
+disabled (`PREDICTOR_ENABLE 0` in main.c) since the rear-left ESC failed in
+flight 48, so flight and rig mode both use the controller described above. The
+cause of the failure is not established. When enabled, it applies in flight only:
+
+| Item               | Rig mode   | Flight    |
+|--------------------|------------|-----------|
+| Angle loop P       | 3          | 3.23      |
+| Rate P             | 0.040      | 0.0508    |
+| Rate I             | 0.04       | 0.0989    |
+| Rate D             | 0.0005     | 0.00043   |
+| I limit            | ±0.05      | ±0.07     |
+| Stick feedforward  | 0.45       | 0.45      |
+| Predictor          | none       | 30 ms     |
+
+The predictor integrates the model of "Motor lag" (270 rad/s² per unit of
+command, 30 ms lag) over the commands already sent, to get angle and rate 30 ms
+ahead. The P terms use these; the integrator and D use the measured values. It
+is fed with the command left after the mixer's limits, less the integrator, so a
+centre of gravity offset is not predicted as rotation. It is empty while the
+motors are not driven.
+
+Gains and predictor go together: the higher gains without the predictor have
+little margin (in the model, phase margin 18° against 29° with it, on the slower
+pitch fit).
+
+In simulation ([`scripts/predictor_study.py`](../scripts/predictor_study.py),
+host test `tests/predictor/run.sh`): 27% less pitch error replaying flight 42,
+19% on roll, 24% on the sticks-still error of flights 23-43. Flight 44 flew well
+with it, but had too little time on the other set to measure the difference. The
+log header holds the gains that flew. Up to flight 44 it always held the rig-mode
+ones, and `rc_ch8` showed which set was on.
+
 ## Motor lag
 
 Fitted to flight data (flights 23, 24 and 30, hover, roll and pitch), for
@@ -239,7 +274,7 @@ Host test: `tests/yawhold/run.sh`.
 ### Modes
 
 - **Angle (self-level)**: the only attitude mode.
-- **Altitude hold**: a switch on CH7, on top of angle mode (see below).
+- **Altitude hold**: a switch on CH7, on top of angle mode (see below). Disabled at present.
 - **Acro (rate)**: not implemented. Sticks would set the rate loop setpoint directly.
 
 ### Throttle
@@ -416,7 +451,58 @@ uncompensated one, so it follows the thrust, not the voltage.
 - Low-battery landing below 9.9 V: now only the LED warning.
 - Buzzer (none fitted).
 
+## Height help in manual flight (switch SwD on CH8)
+
+The stick still sets thrust. On top of it, the vertical acceleration the throttle
+did **not** ask for is cancelled, and the climb rate is damped
+([src/estimation/vert_assist.c](../src/estimation/vert_assist.c), host test
+`tests/vertassist/run.sh`):
+
+    expected   = 0.0265 m/s^2 per us x (collective - 1540 us), motors lagging 50 ms
+    unexpected = measured - expected, first-order 1 Hz
+    damping    = 40 us per m/s x climb rate, at most +-25 us
+    correction = -unexpected / 0.0265 - damping, at most +-60 us
+
+The collective is the stick's plus the correction, both at the battery reference
+voltage. The measured acceleration is the altitude hold's (accelerometer through
+the attitude, 10 Hz, less the bias its barometer observer estimates).
+
+- A stick change is expected, so thrust follows the stick at once. A stick held
+  off hover settles to a climb speed of (stick - 1540) / 40 m/s, up to 25 us off
+  hover (0.6 m/s); further off, the damping is at its limit and speed builds as
+  without the help. It damps speed only: it does not return to a height.
+- The climb rate is the altitude hold's estimate. The correction starts from zero
+  when it engages.
+- Engages after 1 s above 0.80 m with the stick collective above 1470 us, altitude
+  hold off, tilt under 30 deg and a fresh barometer. Releases below 0.45 m, with
+  the stick under 1450 us (coming down to land), with the switch off or when one of
+  the other conditions goes; the correction then runs out over 1 s. Motors off:
+  at once.
+- In the log, `alt_hold` 3 = on, 4 = running out, with the correction in
+  `alt_dthr_us`; `rc_ch8` is the switch. `thr_us` includes the correction.
+- 1540 us and 0.0265 are measured (flights 36-44 and 24). Without the damping it
+  was flown in flights 52 and 53: the correction stayed within -10..+14 us and the
+  pilot felt no help, because a climb or sink at steady speed has no
+  acceleration to cancel.
+- **With the damping, flight 54:** 15 s with the stick untouched, height within
+  156-187 cm and climb rate 5 cm/s rms. Without the help, 5 s stretches with a
+  still stick (flights 42-54) spanned 55 cm typically, 15 cm/s rms. Correction
+  -2..+22 us, no bobbing. Stick 17-24 us under hover sank at 0.4-0.6 m/s.
+- Simulated (vertical only, air drag and pilot
+  guessed, barometer noise and disturbances from flights 42-53), stick left at
+  hover for 10 s: height error 15 cm, against 66 cm without the damping.
+- Barometer jumps move the climb rate. In flights 36-53 they lasted 40 ms
+  typically and 220 ms at most; the 25 us limit is for them.
+- Releasing while descending gives back the thrust the damping added, so the sink
+  speeds up: by the amount the stick is under hover. Add throttle before touchdown.
+- Risk: it gates on the barometer height. A barometer that reads high on the
+  ground would let it add thrust there with the stick above 1470 us.
+
 ## Altitude hold (barometer + accelerometer)
+
+**Disabled** (`ALT_HOLD_ENABLE 0` in main.c) since the rear-left ESC failed in
+flight 48: the CH7 switch does nothing. The height estimate still runs, for the
+logs and the height help.
 
 Code: [src/estimation/alt_hold.c](../src/estimation/alt_hold.c), driver [src/drivers/baro.c](../src/drivers/baro.c),
 wiring in `controller_step` (main.c). The DPS310 (I2C2, 32 Hz, 8x oversampling) gives the height above the

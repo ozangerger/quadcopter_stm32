@@ -1,7 +1,7 @@
 # Handoff: where things stand (2026-12-13)
 
 Read this first, then [control.md](control.md), [flight_log.md](flight_log.md) and [hardware.md](hardware.md).
-Current priority: [stabilization_plan.md](stabilization_plan.md).
+Current plan: [design_plan.md](design_plan.md).
 
 ## State
 

@@ -69,7 +69,8 @@ this. Fix:
 
 1. Transmitter: Functions setup → End points: CH3 low end to 120%. Throttle stick
    fully down. Functions setup → Failsafe → CH3: On, save (≈ 880 µs). End point
-   back to 100%. Also set CH1/CH2/CH4 failsafe to centre and CH5 (SwA) to off.
+   back to 100%. Also set CH1/CH2/CH4 failsafe to centre, and CH5 (SwA) and
+   CH7 (SwB, altitude hold) to off.
 2. Firmware: link is lost when no valid frame arrives for 100 ms **or**
    CH3 < 950 µs (normal minimum is ~1000).
 
@@ -92,6 +93,9 @@ Stick layout (Mode 2, FlySky default AETR channel order):
 | CH4     | left stick left/right  | yaw      | yes            |
 | CH5     | SwA (2-pos)            | arm (planned) | –         |
 | CH6     | SwC (3-pos)            | calibration, see [calibration.md](calibration.md) | – |
+| CH7     | SwB                    | altitude hold, on above 1700 µs (disabled at present) | – |
+| CH8     | SwD (assign it on the transmitter: Functions → Aux. channels) | height help in manual flight, on above 1700 µs ([control.md](control.md)) | – |
+| CH9     | VrA (knob)             | not used | – |
 
 Channel direction (e.g. reversed CH2) will be checked on the bench and fixed in
 software.

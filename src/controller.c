@@ -1,5 +1,6 @@
 #include "controller.h"
 #include <math.h>
+#include <string.h>
 
 #define DEG2RAD        0.017453293f
 #define PI_F           3.14159265f
@@ -58,6 +59,19 @@ static const ctrl_gains_t FIRST_GAINS = {
     .angle_p = 3.0f,
 };
 
+// Second set, on a radio switch: a delay predictor in front of the roll and pitch P terms, and
+// higher gains. They belong together: these gains without the predictor have little stability
+// margin. Yaw is the same as above. From scripts/predictor_study.py.
+static const ctrl_gains_t PRED_GAINS = {
+    .kp = { 0.0508f,  0.0508f,  0.2f  },
+    .ki = { 0.0989f,  0.0989f,  0.05f },
+    .kd = { 0.00043f, 0.00043f, 0.0f },
+    .angle_p = 3.23f,
+};
+#define PRED_I_LIMIT  0.07f     // roll and pitch; the higher I needs more room (flight 42)
+#define PRED_K        270.0f    // rad/s^2 per unit of roll or pitch command ("Motor lag")
+#define PRED_TAU      0.030f    // s, motor lag; assumed share of the 48 ms
+
 // Columns: roll, pitch, yaw (docs/control.md "Mixer").
 static const float MIX[4][3] = {
     { -1,  1,  1 },     // M1 front-right, CCW
@@ -110,6 +124,42 @@ static float biquad_apply(biquad_t *f, float x)
     return y;
 }
 
+static void predictor_reset(controller_t *c)
+{
+    memset(c->pred_hist, 0, sizeof(c->pred_hist));
+    c->pred_motor[0] = c->pred_motor[1] = 0;
+    c->pred_trim[0] = c->pred_trim[1] = 0;
+    c->pred_pos = 0;
+}
+
+// Angle and rate of one axis CTRL_PRED_STEPS ahead: what the commands already sent will still
+// do, added to what is measured now.
+static void predict(const controller_t *c, int axis, float dt, float *angle, float *rate)
+{
+    float sum = 0, weighted = 0;
+    for (unsigned j = 0; j < CTRL_PRED_STEPS; j++) {     // j + 1 steps ago
+        float v = c->pred_hist[axis][(c->pred_pos + CTRL_PRED_STEPS - 1 - j) % CTRL_PRED_STEPS];
+        sum += v;
+        weighted += (float)j * v;
+    }
+    *angle += CTRL_PRED_STEPS * dt * *rate + PRED_K * dt * dt * weighted;
+    *rate  += PRED_K * dt * sum;
+}
+
+// Feeds the predictor the command left after the mixer's limits, less the steady part, so a
+// centre of gravity offset is not predicted as rotation.
+static void predictor_update(controller_t *c, const float motor[4], float dt)
+{
+    float alpha = dt / (PRED_TAU + dt);
+    for (int i = 0; i < 2; i++) {
+        float applied = 0;
+        for (int m = 0; m < 4; m++) applied += 0.25f * MIX[m][i] * motor[m];
+        c->pred_hist[i][c->pred_pos] = c->pred_motor[i];
+        c->pred_motor[i] += alpha * (applied - c->pred_trim[i] - c->pred_motor[i]);
+    }
+    c->pred_pos = (c->pred_pos + 1) % CTRL_PRED_STEPS;
+}
+
 void controller_init(controller_t *c, float sample_hz)
 {
     for (int i = 0; i < 3; i++) {
@@ -121,6 +171,7 @@ void controller_init(controller_t *c, float sample_hz)
     c->yaw_sat = 0;
     c->yaw_ref = c->yaw_ref_rate = 0;
     for (int m = 0; m < 4; m++) c->motor_sat[m] = 0;
+    predictor_reset(c);
     c->gains = FIRST_GAINS;
     c->axes = CTRL_ALL;
 }
@@ -174,12 +225,23 @@ static float heading_hold(controller_t *c, float yaw, float want, bool flying, f
     return clampf(c->yaw_ref_rate + corr, -MAX_YAW_RATE, MAX_YAW_RATE);
 }
 
+const ctrl_gains_t *controller_gains(const controller_t *c, bool predictor)
+{
+    return predictor ? &PRED_GAINS : &c->gains;
+}
+
 void controller_update(controller_t *c, float roll_deg, float pitch_deg, float yaw_deg,
                        const float gyro_dps[3], const ctrl_sticks_t *s, bool integrate, float dt,
                        ctrl_out_t *out)
 {
-    // Angle loop for roll and pitch; heading hold for yaw.
-    float sp[3];
+    const ctrl_gains_t *g = controller_gains(c, s->predictor);
+    float rates[3];
+    for (int i = 0; i < 3; i++) rates[i] = biquad_apply(&c->gyro_lpf[i], gyro_dps[i] * DEG2RAD);
+
+    // Angle loop for roll and pitch; heading hold for yaw. `sp` follows the measured angle and
+    // feeds the integrators, `sp_p` and `rate_p` feed the P terms and are predicted with the
+    // predictor set.
+    float sp[3], sp_p[3], rate_p[3] = { rates[0], rates[1], rates[2] };
     out->angle_sp[0] = s->roll * MAX_ANGLE;
     out->angle_sp[1] = s->pitch * MAX_ANGLE;
     float ff_alpha = dt / (dt + 1.0f / (2 * PI_F * FF_ANGLE_LPF_HZ));
@@ -188,15 +250,19 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, float y
         float d = c->started ? (out->angle_sp[i] - c->prev_asp[i]) / dt : 0;
         c->prev_asp[i] = out->angle_sp[i];
         c->asp_rate[i] += ff_alpha * (d - c->asp_rate[i]);
-        sp[i] = clampf(c->gains.angle_p * (out->angle_sp[i] - att[i]) + FF_ANGLE_GAIN * c->asp_rate[i],
+        float ahead = att[i];
+        if (s->predictor) predict(c, i, dt, &ahead, &rate_p[i]);
+        sp[i] = clampf(g->angle_p * (out->angle_sp[i] - att[i]) + FF_ANGLE_GAIN * c->asp_rate[i],
                        -MAX_RP_RATE, MAX_RP_RATE);
+        sp_p[i] = clampf(g->angle_p * (out->angle_sp[i] - ahead) + FF_ANGLE_GAIN * c->asp_rate[i],
+                         -MAX_RP_RATE, MAX_RP_RATE);
     }
     bool flying = (c->axes & CTRL_YAW) && CTRL_IDLE + s->throttle * (1.0f - CTRL_IDLE) >= TILT_MIN_COLL;
-    sp[2] = heading_hold(c, yaw_deg * DEG2RAD, s->yaw * MAX_YAW_RATE, flying, dt);
+    sp[2] = sp_p[2] = heading_hold(c, yaw_deg * DEG2RAD, s->yaw * MAX_YAW_RATE, flying, dt);
 
     float alpha = dt / (dt + 1.0f / (2 * PI_F * DTERM_LPF_HZ));
     for (int i = 0; i < 3; i++) {
-        float rate = biquad_apply(&c->gyro_lpf[i], gyro_dps[i] * DEG2RAD);
+        float rate = rates[i];
         float accel = c->started ? (rate - c->prev_rate[i]) / dt : 0;
         c->prev_rate[i] = rate;
         c->d_lpf[i] += alpha * (accel - c->d_lpf[i]);
@@ -207,7 +273,8 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, float y
         // saturated and its next step would push further in. Letting it back out stays allowed.
         // Saturated means a motor held at the ceiling or idle by the mixer, or the yaw torque
         // limited by the cap or YAW_LIMIT.
-        float inc = c->gains.ki[i] * err;
+        float inc = g->ki[i] * err;
+        float limit = s->predictor && i < 2 ? PRED_I_LIMIT : I_LIMIT[i];
         bool frozen = i == 2 && ((c->yaw_sat > 0 && inc > 0) || (c->yaw_sat < 0 && inc < 0));
         for (int m = 0; m < 4; m++) {
             float push = MIX[m][i] * inc;
@@ -215,9 +282,12 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, float y
         }
         c->integ[i] = integrate && on
                     ? (frozen ? c->integ[i]
-                              : clampf(c->integ[i] + inc * dt, -I_LIMIT[i], I_LIMIT[i])) : 0;
-        out->torque[i] = on ? c->gains.kp[i] * err + c->integ[i]
-                              - c->gains.kd[i] * c->d_lpf[i]               // D on measurement
+                              : clampf(c->integ[i] + inc * dt, -limit, limit)) : 0;
+        // The predictor keeps the last integrator value while the integrator is off in flight
+        // (tilted past 20 degrees): the offset it was holding is still there.
+        if (i < 2 && integrate && on) c->pred_trim[i] = c->integ[i];
+        out->torque[i] = on ? g->kp[i] * (sp_p[i] - rate_p[i]) + c->integ[i]
+                              - g->kd[i] * c->d_lpf[i]                     // D on measurement
                             : 0;
         out->rate_sp[i] = sp[i];
         out->rate[i] = rate;
@@ -266,4 +336,6 @@ void controller_update(controller_t *c, float roll_deg, float pitch_deg, float y
         coll_adj += clampf(TILT_COLL_K * (1.0f / c_tilt - 1.0f), 0, TILT_COLL_MAX);
     }
     mix(s->throttle, coll_adj, out->torque, out->motor, c->motor_sat);
+    if (s->motors_running) predictor_update(c, out->motor, dt);
+    else predictor_reset(c);
 }

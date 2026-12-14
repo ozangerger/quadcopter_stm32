@@ -17,10 +17,15 @@
 #define CTRL_YAW    4u
 #define CTRL_ALL    7u
 
+// Delay predictor (docs/control.md, "Delay predictor"): how far ahead it looks, in control steps.
+#define CTRL_PRED_STEPS 30
+
 typedef struct {
     float roll, pitch, yaw;     // -1..1: right side down +, nose up +, nose right +
     float throttle;             // 0..1, after battery compensation
     float throttle_ref;         // 0..1, before it (0 = same as throttle); yaw bias is fitted on this
+    bool  predictor;            // switch: the predictor set instead of `gains`, roll and pitch
+    bool  motors_running;       // the command reaches the motors (the predictor follows only then)
 } ctrl_sticks_t;
 
 typedef struct { float b0, b1, b2, a1, a2, z1, z2; } biquad_t;
@@ -43,6 +48,10 @@ typedef struct {
     float    yaw_ref_rate;      // rad/s: how fast the yaw stick is moving it
     int      yaw_sat;           // +1/-1: yaw torque was limited (cap or YAW_LIMIT), last step
     int      motor_sat[4];      // +1/-1: motor held at the ceiling/idle by the mixer, last step
+    float    pred_hist[2][CTRL_PRED_STEPS]; // roll, pitch: predicted motor state of past steps
+    float    pred_motor[2];     // motor state CTRL_PRED_STEPS ahead, from the commands sent
+    float    pred_trim[2];      // integrator part that only holds a steady offset
+    unsigned pred_pos;          // next slot of pred_hist
     bool     started;
 } controller_t;
 
@@ -60,6 +69,8 @@ void ctrl_sticks_from_rc(const uint16_t *ch, ctrl_sticks_t *s);
 void controller_init(controller_t *c, float sample_hz);
 // roll/pitch in degrees (level trim applied), yaw in degrees (relative heading, nose right +,
 // any wrap), gyro in deg/s (bias removed), both body FRD. `integrate` is false unless airborne.
+// The roll and pitch set in use: the predictor's, or `gains`.
+const ctrl_gains_t *controller_gains(const controller_t *c, bool predictor);
 void controller_update(controller_t *c, float roll_deg, float pitch_deg, float yaw_deg,
                        const float gyro_dps[3], const ctrl_sticks_t *s, bool integrate, float dt,
                        ctrl_out_t *out);

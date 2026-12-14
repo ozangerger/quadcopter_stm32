@@ -49,6 +49,17 @@ The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 | 41 | `flight_41.csv` | 4 | 122 s | 12.22 → 11.80 | SwA | first log with every 1 kHz sample of both IMUs (`logs/imu/`), IMU1 flying |
 | 42 | `flight_42.csv` | 4 | 109 s | 11.93 → 11.63 | SwA | first flight on both IMUs averaged, with fallback: both used on every sample; much more pitch stick than earlier flights |
 | 43 | `flight_43.csv` | 4 | 67 s | 12.42 → 12.23 | SwA | first flight with stick feedforward 0.45, roll/pitch rate P 0.040 and D 0.0005; altitude hold 10 s |
+| 44 | `flight_44.csv` | 4 | 96 s | 12.26 → 11.61 | SwA | first flight of the delay predictor (SwD): normal set up to 13.6 s, predictor after that; mild stick moves (to 8.5°), no altitude hold; no oscillation |
+| 45 | `flight_45.csv` | 4 | 1 s | none (USB) | SwA | bench arming without battery |
+| 46 | `flight_46.csv` | 4 | 58 s | none (USB) | SwA | bench, height help lifted by hand: stick too low, it never engaged |
+| 47 | `flight_47.csv` | 4 | 45 s | none (USB) | SwA | bench, height help engaged and released by height; full throttle held the correction at its +60 µs limit, so its direction was not checked |
+| 48 | `flight_48.csv` | 4 | 18 s | 12.06 → 11.63 | rotating too fast | predictor always on, height help on SwD (never switched on); rear-left (M3) lost thrust at 17.6 s: crash. Rear-left ESC found burnt and the solder gone at its motor plug; cause not established |
+| 49 | `flight_49.csv` | 4 | 6 s | 12.02 → unplugged | radio link lost | arming after the crash, props off: the rear-left ESC burnt, battery voltage fell with the motors commanded off |
+| 50 | `flight_50.csv` | 4 | 39 s | 12.50 → 12.40 | SwA | first run after replacing the rear-left ESC, predictor and altitude hold disabled; short throttle-ups |
+| 51 | `flight_51.csv` | 4 | 29 s | 12.44 → 12.27 | SwA | flight after the repair, about 23 s airborne up to 1.3 m; motor balance as in flights 42 and 43 |
+| 52 | `flight_52.csv` | 4 | 34 s | 12.39 → 12.20 | radio link lost | first flight of the height help (acceleration only), on 6 s: correction within -10..+14 us, the stick moved much more; disarmed by a lost link 2 s after landing |
+| 53 | `flight_53.csv` | 4 | 56 s | 12.31 → 12.14 | SwA | height help on twice, 9 s: correction within -8..+9 us, no help felt |
+| 54 | `flight_54.csv` | 4 | 50 s | 12.21 → 11.96 | SwA | height help with climb-rate damping, on 19 s, stick still for 15 s: height within 156-187 cm, much better |
 
 ## High-rate captures
 
