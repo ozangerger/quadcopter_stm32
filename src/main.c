@@ -113,6 +113,7 @@ static float acc_body_g[3];              // accelerometer as used, last sample (
 #define DEG2RAD_F 0.017453293f
 static althold_t alt;                    // fused height / climb rate and the altitude hold
 static uint32_t baro_last_ms;            // millis() of the last barometer sample
+#define PRED_SW_CH 7                     // CH8: predictor controller set on above 1700 us
 #define ALT_SW_CH 6                      // CH7: altitude hold on above 1700 us
 // Accelerometer as used, summed over one log period (flight log diagnostics).
 static struct { float sum[3], nsum, nsq; unsigned n, used; } facc;
@@ -356,9 +357,10 @@ static void print_rc(void)
     console_printf("%s M %4u %4u %4u %4u | %.1f V | ", arming_armed() ? "ARMED" : "disarmed",
                    motor_cmd[0], motor_cmd[1], motor_cmd[2], motor_cmd[3], battery_volts());
     console_printf("R %4u P %4u T %4u Y %4u | CH5 %4u CH6 %4u CH7 %4u CH8 %4u CH9 %4u CH10 %4u"
-                   " | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
+                   " | ctrl %s | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
                    rc.ch[0], rc.ch[1], rc.ch[2], rc.ch[3], rc.ch[4], rc.ch[5],
                    rc.ch[6], rc.ch[7], rc.ch[8], rc.ch[9],
+                   !rig_active() && ibus_link_ok(&rc, millis()) && rc.ch[PRED_SW_CH] > 1700 ? "PREDICTOR" : "normal",
                    (unsigned long)rate, (unsigned long)age,
                    (unsigned long)rc.checksum_errors, (unsigned long)rc.uart_errors,
                    !ibus_link_ok(&rc, millis()) ? "  LINK LOST" : "");
@@ -513,6 +515,8 @@ static void controller_step(const float gyro_dps[3])
         althold_predict(&alt, a_up_f, 0.001f);
     }
     float thr_stick = arming_throttle();           // 0 while disarmed, bench limited
+    sticks.predictor = !rig_active() && ibus_link_ok(&rc, millis()) && rc.ch[PRED_SW_CH] > 1700;
+    sticks.motors_running = arming_armed() && thr_stick > 0;
     bool alt_sw = ibus_link_ok(&rc, millis()) && rc.ch[ALT_SW_CH] > 1700;
     sticks.throttle_ref = althold_step(&alt, alt_sw, arming_armed() && thr_stick > 0,
                                        millis() - baro_last_ms, rc.ch[2], thr_stick,

@@ -151,6 +151,39 @@ off, then adds D, then I; gains changed on the rig last until reboot.
 Yaw needs a higher gain because yaw torque comes only from prop drag: about
 3 rad/s² per 0.1 output, against ~55 rad/s² for roll.
 
+### Delay predictor (switch on CH8, not flown yet)
+
+A second controller set for roll and pitch, chosen in flight with a switch (CH8
+above 1700 µs, `PRED_SW_CH` in main.c). Below that, or with no radio link or in
+rig mode, the controller is exactly as described above.
+
+| Item               | Switch off | Switch on |
+|--------------------|------------|-----------|
+| Angle loop P       | 3          | 3.23      |
+| Rate P             | 0.040      | 0.0508    |
+| Rate I             | 0.04       | 0.0989    |
+| Rate D             | 0.0005     | 0.00043   |
+| I limit            | ±0.05      | ±0.07     |
+| Stick feedforward  | 0.45       | 0.45      |
+| Predictor          | none       | 30 ms     |
+
+The predictor integrates the model of "Motor lag" (270 rad/s² per unit of
+command, 30 ms lag) over the commands already sent, to get angle and rate 30 ms
+ahead. The P terms use these; the integrator and D use the measured values. It
+is fed with the command left after the mixer's limits, less the integrator, so a
+centre of gravity offset is not predicted as rotation. It is empty while the
+motors are not driven.
+
+Gains and predictor go together: the higher gains without the predictor have
+little margin (in the model, phase margin 18° against 29° with it, on the slower
+pitch fit).
+
+In simulation ([`scripts/predictor_study.py`](../scripts/predictor_study.py),
+host test `tests/predictor/run.sh`): 27% less pitch error replaying flight 42,
+19% on roll, 24% on the sticks-still error of flights 23-43. None of it is
+measured in flight. The log's `rc_ch8` shows which set was on; the gains in the
+log header are always the switch-off ones.
+
 ## Motor lag
 
 Fitted to flight data (flights 23, 24 and 30, hover, roll and pitch), for
