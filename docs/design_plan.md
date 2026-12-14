@@ -43,11 +43,13 @@ after the [indoor gate](#indoor-gate).
 - One master switch allows it. It replaces the altitude hold and height help
   switches.
 - With the switch on, the quad holds after 1 s without input.
-- Roll or pitch input releases only the xy hold (see [Open](#open)).
+- Roll and pitch command a speed over the ground, at most 0.5 m/s. Centred, the
+  quad holds position.
 - The throttle stick stays where it is put, so "no input" means it has not moved.
   Moving it commands climb or sink, measured from where it was when the hold
   engaged, as the existing altitude hold does.
-- Raw stick thrust comes back only with the master switch off, blended over 3 s.
+- Raw stick thrust and angle control come back only with the master switch off.
+  Thrust blends over 3 s.
 - Take off by hand. The hold engages above 0.8 m.
 - Once the range sensor works: land by holding the throttle down until touchdown
   stops the motors. Until then, switch the master switch off and land by hand.
@@ -149,8 +151,6 @@ switching itself off are still unknown. These flights are also their test.
 
 ## Open
 
-- **Roll and pitch in auto mode:** back to manual angle mode (as written above),
-  or a speed command up to 0.5 m/s? The speed target assumes the second.
 - Link back during a descent: hand control back, or always land?
 - Link lost with no height estimate: descend blind (the draft touched down at up
   to 2.2 m/s in simulation) or stop?
