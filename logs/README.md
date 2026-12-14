@@ -57,6 +57,9 @@ The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 | 49 | `flight_49.csv` | 4 | 6 s | 12.02 → unplugged | radio link lost | arming after the crash, props off: the rear-left ESC burnt, battery voltage fell with the motors commanded off |
 | 50 | `flight_50.csv` | 4 | 39 s | 12.50 → 12.40 | SwA | first run after replacing the rear-left ESC, predictor and altitude hold disabled; short throttle-ups |
 | 51 | `flight_51.csv` | 4 | 29 s | 12.44 → 12.27 | SwA | flight after the repair, about 23 s airborne up to 1.3 m; motor balance as in flights 42 and 43 |
+| 52 | `flight_52.csv` | 4 | 34 s | 12.39 → 12.20 | radio link lost | first flight of the height help (acceleration only), on 6 s: correction within -10..+14 us, the stick moved much more; disarmed by a lost link 2 s after landing |
+| 53 | `flight_53.csv` | 4 | 56 s | 12.31 → 12.14 | SwA | height help on twice, 9 s: correction within -8..+9 us, no help felt |
+| 54 | `flight_54.csv` | 4 | 50 s | 12.21 → 11.96 | SwA | height help with climb-rate damping, on 19 s, stick still for 15 s: height within 156-187 cm, much better |
 
 ## High-rate captures
 

@@ -538,7 +538,7 @@ static void controller_step(const float gyro_dps[3])
         bool allowed = ibus_link_ok(&rc, millis()) && rc.ch[VERT_SW_CH] > 1700 && !rig_active()
                        && alt.state == ALT_OFF && millis() - baro_last_ms < ALT_BARO_MAX_AGE_MS
                        && fabsf(r - tr) < 30.0f && fabsf(p - tp) < 30.0f;
-        float us = vert_assist_step(&assist, allowed, arming_armed() && thr_stick > 0, alt.h,
+        float us = vert_assist_step(&assist, allowed, arming_armed() && thr_stick > 0, alt.h, alt.v,
                                     ARM_RUN_MIN_US + sticks.throttle_ref * us_per_unit, a_up_f - alt.ba, 0.001f);
         if (us != 0) sticks.throttle_ref = fminf(fmaxf(sticks.throttle_ref + us / us_per_unit, 0.0f), 1.0f);
     }

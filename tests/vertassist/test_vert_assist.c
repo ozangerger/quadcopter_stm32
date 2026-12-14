@@ -29,7 +29,7 @@ static float run(sim_t *s, float seconds)        // returns the largest change o
     float jump = 0;
     for (int i = 0; i < (int)(seconds / DT + 0.5f); i++) {
         float before = s->v.out_us;
-        float out = vert_assist_step(&s->v, s->allowed, s->running, s->h, s->stick, s->a, DT);
+        float out = vert_assist_step(&s->v, s->allowed, s->running, s->h, s->vz, s->stick, s->a, DT);
         jump = fmaxf(jump, fabsf(out - before));
         s->motor += DT / (VA_LAG_S + DT) * (s->stick + out - s->motor);
         s->a = s->k * (s->motor - s->hover) + s->push;
@@ -54,25 +54,72 @@ static void cancels_a_push(void)
     }
 }
 
-static void the_stick_goes_through(void)
+static void a_stick_step_is_felt_at_once(void)
 {
     for (int dir = -1; dir <= 1; dir += 2) {
         sim_t off = start(false), on = start(true);
         off.h = on.h = 3;
         run(&off, 2); run(&on, 2);
         off.stick = on.stick = VA_HOVER_US + dir * 20;
-        run(&off, 1.5f); run(&on, 1.5f);
-        CHECK(fabsf(on.vz - off.vz) < 0.03f, "dir %d: %.2f m/s, without %.2f", dir, on.vz, off.vz);
-        CHECK(fabsf(on.v.out_us) < 2, "dir %d: corrects a commanded change by %.1f us", dir, on.v.out_us);
+        run(&off, 0.3f); run(&on, 0.3f);
+        CHECK(dir * on.a > 0.75f * dir * off.a, "dir %d: %.2f m/s^2, without %.2f", dir, on.a, off.a);
     }
+}
+
+static void a_stick_offset_settles_to_a_climb_speed(void)
+{
+    for (int dir = -1; dir <= 1; dir += 2) {
+        sim_t s = start(true);
+        s.h = 6;
+        run(&s, 2);
+        s.stick = VA_HOVER_US + dir * 15;
+        run(&s, 6);
+        float want = dir * 15 / VA_DAMP_US;
+        CHECK(s.v.on && fabsf(s.vz - want) < 0.05f, "dir %d: %.2f m/s, want %.2f", dir, s.vz, want);
+    }
+}
+
+static void stops_with_a_wrong_hover_value(void)
+{
+    for (int e = -20; e <= 20; e += 40) {
+        sim_t s = start(true);
+        s.h = 6;
+        s.hover = VA_HOVER_US + e;
+        run(&s, 10);
+        CHECK(s.v.on && fabsf(s.vz) < 0.05f, "hover off by %d us: %.2f m/s", e, s.vz);
+    }
+}
+
+static void damping_is_limited(void)
+{
+    for (int dir = -1; dir <= 1; dir += 2) {
+        sim_t s = start(true);
+        s.h = 6;
+        run(&s, 2);
+        s.vz = dir * 2;                               // as after a jump of the estimate
+        run(&s, 0.05f);
+        CHECK(fabsf(s.v.out_us + dir * VA_DAMP_MAX_US) < 1.5f, "dir %d: %.1f us", dir, s.v.out_us);
+    }
+}
+
+static void engaged_while_climbing_without_a_step(void)
+{
+    sim_t s = start(false);
+    s.h = 3;
+    run(&s, 2);
+    s.vz = 0.6f;
+    s.allowed = true;
+    float jump = run(&s, 1);
+    CHECK(s.v.on && s.v.out_us < -5, "no damping: %.1f us", s.v.out_us);
+    CHECK(jump < 0.3f, "step of %.2f us", jump);
 }
 
 static void stays_off_on_the_ground_and_with_the_motors_off(void)
 {
     sim_t s = start(true);
     s.h = 0; s.stick = 1600; s.a = 0;
-    for (int i = 0; i < 1000; i++) CHECK(vert_assist_step(&s.v, true, true, 0.5f, 1600, 0, DT) == 0, "on below the engage height");
-    for (int i = 0; i < 1000; i++) CHECK(vert_assist_step(&s.v, true, true, 2.0f, 1300, 0, DT) == 0, "on with the throttle down");
+    for (int i = 0; i < 1000; i++) CHECK(vert_assist_step(&s.v, true, true, 0.5f, 0, 1600, 0, DT) == 0, "on below the engage height");
+    for (int i = 0; i < 1000; i++) CHECK(vert_assist_step(&s.v, true, true, 2.0f, 0, 1300, 0, DT) == 0, "on with the throttle down");
     s = start(true);
     s.push = 0.5f;
     run(&s, 2);
@@ -104,7 +151,7 @@ static void not_on_a_spike(void)
     sim_t s = start(true);
     for (int i = 0; i < 5000; i++) {                      // above the engage height 0.9 s at a time
         float height = i % 1000 < 900 ? 1.0f : 0.6f;
-        CHECK(vert_assist_step(&s.v, true, true, height, VA_HOVER_US, 0, DT) == 0 && !s.v.on, "on after %d ms", i);
+        CHECK(vert_assist_step(&s.v, true, true, height, 0, VA_HOVER_US, 0, DT) == 0 && !s.v.on, "on after %d ms", i);
         if (fails) return;
     }
 }
@@ -120,7 +167,11 @@ static void limited(void)
 int main(void)
 {
     cancels_a_push();
-    the_stick_goes_through();
+    a_stick_step_is_felt_at_once();
+    a_stick_offset_settles_to_a_climb_speed();
+    stops_with_a_wrong_hover_value();
+    damping_is_limited();
+    engaged_while_climbing_without_a_step();
     stays_off_on_the_ground_and_with_the_motors_off();
     released_without_a_step();
     not_on_a_spike();
