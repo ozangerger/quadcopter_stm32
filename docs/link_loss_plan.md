@@ -1,6 +1,7 @@
 # Link loss: plan for discussion
 
-Status: **not decided**. A draft implementation exists (`src/failsafe.c` with a
+Status: **partly decided** in [design_plan.md](design_plan.md), which says what
+is still open. A draft implementation exists (`src/failsafe.c` with a
 host test), not committed, not flashed, not flown.
 
 ## Today
