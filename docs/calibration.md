@@ -171,9 +171,39 @@ the buzzer (PA15) are still to do.
 ### FS-i6X setup
 
 1. *System → RX setup → Output mode*: **i-BUS** (and PPM off).
-2. *Functions setup → Aux. channels*: CH5 = SwA, CH6 = SwC.
-3. *Functions setup → Failsafe*: set CH3 (throttle) to low, so a lost link
-   never shows as throttle-up.
+2. *Functions setup → Aux. channels*: assign CH5 to CH10 as in the table below.
+3. *Functions setup → Failsafe*: set the values in the table below, so a lost
+   link never shows as throttle-up.
+
+| Channel | Control                | Function                 | Failsafe                        |
+|---------|------------------------|--------------------------|---------------------------------|
+| CH1     | right stick left/right | roll                     | centre, 1500 µs                 |
+| CH2     | right stick up/down    | pitch                    | centre, 1500 µs                 |
+| CH3     | left stick up/down     | throttle                 | **≈ 880 µs**, below any stick   |
+| CH4     | left stick left/right  | yaw                      | centre, 1500 µs                 |
+| CH5     | SwA (2-position)       | arm                      | off (switch up), 1000 µs        |
+| CH6     | SwC (3-position)       | calibration              | not needed                      |
+| CH7     | SwB (2-position)       | altitude hold            | off (switch up), 1000 µs        |
+| CH8     | SwD (2-position)       | predictor controller set | not needed                      |
+| CH9     | VrA (knob)             | height help              | not needed                      |
+| CH10    | VrB (knob)             | not used                 | not needed                      |
+
+"Not needed": the firmware ignores every channel while the link is lost. That covers
+CH7 too; its failsafe is a second safeguard, so altitude hold reads off in failsafe.
+
+To get CH3 below the stick's range:
+
+1. *Functions setup → End points*: CH3 low end to 120%.
+2. Throttle stick fully down.
+3. *Functions setup → Failsafe → CH3*: On, save.
+4. Set the CH3 end point back to 100%.
+
+Save the CH1, CH2 and CH4 failsafe with the sticks centred, CH5 with SwA up and
+CH7 with SwB up.
+
+Check after any change to the transmitter's settings: switch the transmitter off.
+Within about 3 s the console (key `c`) must show the throttle below 950 µs and
+the link as lost.
 
 ---
 

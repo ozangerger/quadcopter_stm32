@@ -69,7 +69,8 @@ this. Fix:
 
 1. Transmitter: Functions setup → End points: CH3 low end to 120%. Throttle stick
    fully down. Functions setup → Failsafe → CH3: On, save (≈ 880 µs). End point
-   back to 100%. Also set CH1/CH2/CH4 failsafe to centre and CH5 (SwA) to off.
+   back to 100%. Also set CH1/CH2/CH4 failsafe to centre, and CH5 (SwA) and
+   CH7 (SwB, altitude hold) to off.
 2. Firmware: link is lost when no valid frame arrives for 100 ms **or**
    CH3 < 950 µs (normal minimum is ~1000).
 

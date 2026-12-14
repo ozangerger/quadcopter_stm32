@@ -49,6 +49,7 @@ The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 | 41 | `flight_41.csv` | 4 | 122 s | 12.22 → 11.80 | SwA | first log with every 1 kHz sample of both IMUs (`logs/imu/`), IMU1 flying |
 | 42 | `flight_42.csv` | 4 | 109 s | 11.93 → 11.63 | SwA | first flight on both IMUs averaged, with fallback: both used on every sample; much more pitch stick than earlier flights |
 | 43 | `flight_43.csv` | 4 | 67 s | 12.42 → 12.23 | SwA | first flight with stick feedforward 0.45, roll/pitch rate P 0.040 and D 0.0005; altitude hold 10 s |
+| 44 | `flight_44.csv` | 4 | 96 s | 12.26 → 11.61 | SwA | first flight of the delay predictor (SwD): normal set up to 13.6 s, predictor after that; mild stick moves (to 8.5°), no altitude hold; no oscillation |
 
 ## High-rate captures
 
