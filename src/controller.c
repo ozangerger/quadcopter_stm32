@@ -225,11 +225,16 @@ static float heading_hold(controller_t *c, float yaw, float want, bool flying, f
     return clampf(c->yaw_ref_rate + corr, -MAX_YAW_RATE, MAX_YAW_RATE);
 }
 
+const ctrl_gains_t *controller_gains(const controller_t *c, bool predictor)
+{
+    return predictor ? &PRED_GAINS : &c->gains;
+}
+
 void controller_update(controller_t *c, float roll_deg, float pitch_deg, float yaw_deg,
                        const float gyro_dps[3], const ctrl_sticks_t *s, bool integrate, float dt,
                        ctrl_out_t *out)
 {
-    const ctrl_gains_t *g = s->predictor ? &PRED_GAINS : &c->gains;
+    const ctrl_gains_t *g = controller_gains(c, s->predictor);
     float rates[3];
     for (int i = 0; i < 3; i++) rates[i] = biquad_apply(&c->gyro_lpf[i], gyro_dps[i] * DEG2RAD);
 

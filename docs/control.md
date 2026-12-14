@@ -151,13 +151,14 @@ off, then adds D, then I; gains changed on the rig last until reboot.
 Yaw needs a higher gain because yaw torque comes only from prop drag: about
 3 rad/s² per 0.1 output, against ~55 rad/s² for roll.
 
-### Delay predictor (switch on CH8, not flown yet)
+### Delay predictor (disabled)
 
-A second controller set for roll and pitch, chosen in flight with a switch (CH8
-above 1700 µs, `PRED_SW_CH` in main.c). Below that, or with no radio link or in
-rig mode, the controller is exactly as described above.
+A second controller set for roll and pitch, flown in flights 44 to 48. It is
+disabled (`PREDICTOR_ENABLE 0` in main.c) since the rear-left ESC failed in
+flight 48, so flight and rig mode both use the controller described above. The
+cause of the failure is not established. When enabled, it applies in flight only:
 
-| Item               | Switch off | Switch on |
+| Item               | Rig mode   | Flight    |
 |--------------------|------------|-----------|
 | Angle loop P       | 3          | 3.23      |
 | Rate P             | 0.040      | 0.0508    |
@@ -180,9 +181,10 @@ pitch fit).
 
 In simulation ([`scripts/predictor_study.py`](../scripts/predictor_study.py),
 host test `tests/predictor/run.sh`): 27% less pitch error replaying flight 42,
-19% on roll, 24% on the sticks-still error of flights 23-43. None of it is
-measured in flight. The log's `rc_ch8` shows which set was on; the gains in the
-log header are always the switch-off ones.
+19% on roll, 24% on the sticks-still error of flights 23-43. Flight 44 flew well
+with it, but had too little time on the other set to measure the difference. The
+log header holds the gains that flew. Up to flight 44 it always held the rig-mode
+ones, and `rc_ch8` showed which set was on.
 
 ## Motor lag
 
@@ -272,7 +274,7 @@ Host test: `tests/yawhold/run.sh`.
 ### Modes
 
 - **Angle (self-level)**: the only attitude mode.
-- **Altitude hold**: a switch on CH7, on top of angle mode (see below).
+- **Altitude hold**: a switch on CH7, on top of angle mode (see below). Disabled at present.
 - **Acro (rate)**: not implemented. Sticks would set the rate loop setpoint directly.
 
 ### Throttle
@@ -449,7 +451,7 @@ uncompensated one, so it follows the thrust, not the voltage.
 - Low-battery landing below 9.9 V: now only the LED warning.
 - Buzzer (none fitted).
 
-## Height help in manual flight (knob VrA on CH9, not flown yet)
+## Height help in manual flight (switch SwD on CH8, not flown yet)
 
 The stick still sets thrust. On top of it, the vertical acceleration the throttle
 did **not** ask for is cancelled
@@ -469,11 +471,11 @@ the attitude, 10 Hz, less the bias its barometer observer estimates).
   cancelled.
 - Engages after 1 s above 0.80 m with the stick collective above 1470 us, altitude
   hold off, tilt under 30 deg and a fresh barometer. Releases below 0.45 m, with
-  the stick under 1450 us (coming down to land), with the knob off or when one of
+  the stick under 1450 us (coming down to land), with the switch off or when one of
   the other conditions goes; the correction then runs out over 1 s. Motors off:
   at once.
 - In the log, `alt_hold` 3 = on, 4 = running out, with the correction in
-  `alt_dthr_us`; `rc_ch9` is the knob. `thr_us` includes the correction.
+  `alt_dthr_us`; `rc_ch8` is the switch. `thr_us` includes the correction.
 - 1540 us and 0.0265 are measured (flights 36-44 and 24). Simulated with a model
   pilot and the pushes and sensor errors of flights 36-44, height varied about
   half as much, also with the real thrust per us 40 % lower or 30 % higher. Not
@@ -482,6 +484,10 @@ the attitude, 10 Hz, less the bias its barometer observer estimates).
   ground would let it add thrust there with the stick above 1470 us.
 
 ## Altitude hold (barometer + accelerometer)
+
+**Disabled** (`ALT_HOLD_ENABLE 0` in main.c) since the rear-left ESC failed in
+flight 48: the CH7 switch does nothing. The height estimate still runs, for the
+logs and the height help.
 
 Code: [src/estimation/alt_hold.c](../src/estimation/alt_hold.c), driver [src/drivers/baro.c](../src/drivers/baro.c),
 wiring in `controller_step` (main.c). The DPS310 (I2C2, 32 Hz, 8x oversampling) gives the height above the

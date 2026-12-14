@@ -69,6 +69,8 @@ void ctrl_sticks_from_rc(const uint16_t *ch, ctrl_sticks_t *s);
 void controller_init(controller_t *c, float sample_hz);
 // roll/pitch in degrees (level trim applied), yaw in degrees (relative heading, nose right +,
 // any wrap), gyro in deg/s (bias removed), both body FRD. `integrate` is false unless airborne.
+// The roll and pitch set in use: the predictor's, or `gains`.
+const ctrl_gains_t *controller_gains(const controller_t *c, bool predictor);
 void controller_update(controller_t *c, float roll_deg, float pitch_deg, float yaw_deg,
                        const float gyro_dps[3], const ctrl_sticks_t *s, bool integrate, float dt,
                        ctrl_out_t *out);

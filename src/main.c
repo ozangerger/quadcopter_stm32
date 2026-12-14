@@ -115,9 +115,12 @@ static float acc_body_g[3];              // accelerometer as used, last sample (
 static vert_assist_t assist;            // height help in manual flight
 static althold_t alt;                    // fused height / climb rate and the altitude hold
 static uint32_t baro_last_ms;            // millis() of the last barometer sample
-#define VERT_SW_CH 8                     // CH9 (knob VrA): height help on above 1700 us
-#define PRED_SW_CH 7                     // CH8: predictor controller set on above 1700 us
+#define VERT_SW_CH 7                     // CH8 (SwD): height help on above 1700 us
 #define ALT_SW_CH 6                      // CH7: altitude hold on above 1700 us
+// Both off for the first flights after the rear-left ESC failure (flight 48).
+#define ALT_HOLD_ENABLE 0
+#define PREDICTOR_ENABLE 0
+static bool predictor_on(void) { return PREDICTOR_ENABLE && !rig_active(); }   // the rig tunes the plain set
 // Accelerometer as used, summed over one log period (flight log diagnostics).
 static struct { float sum[3], nsum, nsq; unsigned n, used; } facc;
 static void facc_add(const float a[3], bool used)
@@ -366,7 +369,7 @@ static void print_rc(void)
                    " | ctrl %s | vert %s | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
                    rc.ch[0], rc.ch[1], rc.ch[2], rc.ch[3], rc.ch[4], rc.ch[5],
                    rc.ch[6], rc.ch[7], rc.ch[8], rc.ch[9],
-                   !rig_active() && ibus_link_ok(&rc, millis()) && rc.ch[PRED_SW_CH] > 1700 ? "PREDICTOR" : "normal",
+                   predictor_on() ? "PREDICTOR" : "normal",
                    assist.on ? "ACTIVE" : ibus_link_ok(&rc, millis()) && rc.ch[VERT_SW_CH] > 1700 ? "on" : "off",
                    (unsigned long)rate, (unsigned long)age,
                    (unsigned long)rc.checksum_errors, (unsigned long)rc.uart_errors,
@@ -522,9 +525,9 @@ static void controller_step(const float gyro_dps[3])
         althold_predict(&alt, a_up_f, 0.001f);
     }
     float thr_stick = arming_throttle();           // 0 while disarmed, bench limited
-    sticks.predictor = !rig_active() && ibus_link_ok(&rc, millis()) && rc.ch[PRED_SW_CH] > 1700;
+    sticks.predictor = predictor_on();
     sticks.motors_running = arming_armed() && thr_stick > 0;
-    bool alt_sw = ibus_link_ok(&rc, millis()) && rc.ch[ALT_SW_CH] > 1700;
+    bool alt_sw = ALT_HOLD_ENABLE && ibus_link_ok(&rc, millis()) && rc.ch[ALT_SW_CH] > 1700;
     sticks.throttle_ref = althold_step(&alt, alt_sw, arming_armed() && thr_stick > 0,
                                        millis() - baro_last_ms, rc.ch[2], thr_stick,
                                        (1.0f - CTRL_IDLE) * 1000.0f, 0.001f);
@@ -610,9 +613,10 @@ static void sd_log_update(uint32_t now)
     static bool was;
     bool armed = arming_armed();
     if (armed && !was) {
-        sdlog_info_t info = { .period_ms = SDLOG_DIV, .angle_p = ctrl.gains.angle_p };
+        const ctrl_gains_t *g = controller_gains(&ctrl, predictor_on());    // the set that flies
+        sdlog_info_t info = { .period_ms = SDLOG_DIV, .angle_p = g->angle_p };
         for (int i = 0; i < 3; i++) {
-            info.kp[i] = ctrl.gains.kp[i]; info.ki[i] = ctrl.gains.ki[i]; info.kd[i] = ctrl.gains.kd[i];
+            info.kp[i] = g->kp[i]; info.ki[i] = g->ki[i]; info.kd[i] = g->kd[i];
         }
         cal_level_trim(&info.trim_roll, &info.trim_pitch);
         for (int i = 0; i < NUM_IMUS; i++) {

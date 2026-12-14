@@ -183,9 +183,9 @@ the buzzer (PA15) are still to do.
 | CH4     | left stick left/right  | yaw                      | centre, 1500 µs                 |
 | CH5     | SwA (2-position)       | arm                      | off (switch up), 1000 µs        |
 | CH6     | SwC (3-position)       | calibration              | not needed                      |
-| CH7     | SwB (2-position)       | altitude hold            | off (switch up), 1000 µs        |
-| CH8     | SwD (2-position)       | predictor controller set | not needed                      |
-| CH9     | VrA (knob)             | height help              | not needed                      |
+| CH7     | SwB (2-position)       | altitude hold (disabled) | off (switch up), 1000 µs        |
+| CH8     | SwD (2-position)       | height help              | not needed                      |
+| CH9     | VrA (knob)             | not used                 | not needed                      |
 | CH10    | VrB (knob)             | not used                 | not needed                      |
 
 "Not needed": the firmware ignores every channel while the link is lost. That covers
