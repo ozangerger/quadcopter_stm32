@@ -42,6 +42,7 @@
 #include "estimation/lpf2.h"
 #include "estimation/notch.h"
 #include "estimation/alt_hold.h"
+#include "estimation/vert_assist.h"
 #include "estimation/baro_guard.h"
 #include "estimation/imu_fusion.h"
 #include "cal_manager.h"
@@ -111,8 +112,10 @@ static float stick_thr_us;                // before battery compensation: follow
 static float baro_height_cm(void);
 static float acc_body_g[3];              // accelerometer as used, last sample (g)
 #define DEG2RAD_F 0.017453293f
+static vert_assist_t assist;            // height help in manual flight
 static althold_t alt;                    // fused height / climb rate and the altitude hold
 static uint32_t baro_last_ms;            // millis() of the last barometer sample
+#define VERT_SW_CH 8                     // CH9 (knob VrA): height help on above 1700 us
 #define PRED_SW_CH 7                     // CH8: predictor controller set on above 1700 us
 #define ALT_SW_CH 6                      // CH7: altitude hold on above 1700 us
 // Accelerometer as used, summed over one log period (flight log diagnostics).
@@ -147,6 +150,9 @@ static fl_extra_t facc_take(float tr, float tp)
     x.alt_cm = alt.h * 100.0f; x.vz_cms = alt.v * 100.0f;
     x.alt_tgt_cm = alt.state == ALT_OFF ? 0 : alt.target * 100.0f;
     x.alt_dthr_us = alt.dthr_us; x.alt_hold = (float)alt.state;
+    if (alt.state == ALT_OFF && (assist.on || assist.out_us != 0)) {    // height help: 3 on, 4 fading
+        x.alt_dthr_us = assist.out_us; x.alt_hold = assist.on ? 3.0f : 4.0f;
+    }
     return x;
 }
 static controller_t ctrl;
@@ -357,10 +363,11 @@ static void print_rc(void)
     console_printf("%s M %4u %4u %4u %4u | %.1f V | ", arming_armed() ? "ARMED" : "disarmed",
                    motor_cmd[0], motor_cmd[1], motor_cmd[2], motor_cmd[3], battery_volts());
     console_printf("R %4u P %4u T %4u Y %4u | CH5 %4u CH6 %4u CH7 %4u CH8 %4u CH9 %4u CH10 %4u"
-                   " | ctrl %s | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
+                   " | ctrl %s | vert %s | %3lu fr/s age %4lu ms crc %lu uart %lu%s\r\n",
                    rc.ch[0], rc.ch[1], rc.ch[2], rc.ch[3], rc.ch[4], rc.ch[5],
                    rc.ch[6], rc.ch[7], rc.ch[8], rc.ch[9],
                    !rig_active() && ibus_link_ok(&rc, millis()) && rc.ch[PRED_SW_CH] > 1700 ? "PREDICTOR" : "normal",
+                   assist.on ? "ACTIVE" : ibus_link_ok(&rc, millis()) && rc.ch[VERT_SW_CH] > 1700 ? "on" : "off",
                    (unsigned long)rate, (unsigned long)age,
                    (unsigned long)rc.checksum_errors, (unsigned long)rc.uart_errors,
                    !ibus_link_ok(&rc, millis()) ? "  LINK LOST" : "");
@@ -507,10 +514,10 @@ static void controller_step(const float gyro_dps[3])
     cal_level_trim(&tr, &tp);
     // Vertical estimate every sample: vertical acceleration (up, gravity removed) from the
     // accelerometer through the attitude, low-passed at 10 Hz.
+    static float a_up_f;
     {
         float rr = (r - tr) * DEG2RAD_F, pp = (p - tp) * DEG2RAD_F;
         float f_down = -sinf(pp) * acc_body_g[0] + sinf(rr) * cosf(pp) * acc_body_g[1] + cosf(rr) * cosf(pp) * acc_body_g[2];
-        static float a_up_f;
         a_up_f += ((-f_down - 1.0f) * 9.81f - a_up_f) * 0.059f;
         althold_predict(&alt, a_up_f, 0.001f);
     }
@@ -521,6 +528,17 @@ static void controller_step(const float gyro_dps[3])
     sticks.throttle_ref = althold_step(&alt, alt_sw, arming_armed() && thr_stick > 0,
                                        millis() - baro_last_ms, rc.ch[2], thr_stick,
                                        (1.0f - CTRL_IDLE) * 1000.0f, 0.001f);
+    // Height help, on top of the stick: not with the altitude hold, on the rig, when tipped far
+    // or without a barometer (it gates on the height).
+    {
+        const float us_per_unit = (1.0f - CTRL_IDLE) * 1000.0f;
+        bool allowed = ibus_link_ok(&rc, millis()) && rc.ch[VERT_SW_CH] > 1700 && !rig_active()
+                       && alt.state == ALT_OFF && millis() - baro_last_ms < ALT_BARO_MAX_AGE_MS
+                       && fabsf(r - tr) < 30.0f && fabsf(p - tp) < 30.0f;
+        float us = vert_assist_step(&assist, allowed, arming_armed() && thr_stick > 0, alt.h,
+                                    ARM_RUN_MIN_US + sticks.throttle_ref * us_per_unit, a_up_f - alt.ba, 0.001f);
+        if (us != 0) sticks.throttle_ref = fminf(fmaxf(sticks.throttle_ref + us / us_per_unit, 0.0f), 1.0f);
+    }
     sticks.throttle = sticks.throttle_ref * batt_throttle_gain();
     // The integrator only runs on the rig: otherwise there is no telling whether
     // the quad is free to move, and it would wind up.

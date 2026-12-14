@@ -94,6 +94,7 @@ Stick layout (Mode 2, FlySky default AETR channel order):
 | CH6     | SwC (3-pos)            | calibration, see [calibration.md](calibration.md) | – |
 | CH7     | SwB                    | altitude hold, on above 1700 µs | – |
 | CH8     | SwD (assign it on the transmitter: Functions → Aux. channels) | predictor controller set, on above 1700 µs ([control.md](control.md)) | – |
+| CH9     | VrA (knob; assign it on the transmitter) | height help in manual flight, on above 1700 µs ([control.md](control.md)) | – |
 
 Channel direction (e.g. reversed CH2) will be checked on the bench and fixed in
 software.

@@ -45,6 +45,7 @@ add_executable(fw.elf
   src/estimation/gyro_cal.c
   src/estimation/attitude.c
   src/estimation/alt_hold.c
+  src/estimation/vert_assist.c
   src/estimation/baro_guard.c
   src/estimation/imu_fusion.c
   src/usb/usb_descriptors.c
