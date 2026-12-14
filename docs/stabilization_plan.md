@@ -79,6 +79,18 @@ step does not need a flash.
 rms or less on both axes. The delay from command to torque, about 55 ms, limits
 how stiff the loop can be.
 
+**Delay predictor and LQR** (2026-12-14, offline only, nothing flown;
+[`scripts/predictor_study.py`](../scripts/predictor_study.py)):
+
+- A predictor in front of the existing P terms, with retuned gains, did better
+  in simulation than LQR. It only helps with the retune.
+- Flight 42 (hard pitch moves): the fitted delay is about 66 ms on pitch (52-85),
+  against 48 ms in "Motor lag", and the pitch integrator came within 7 us of its
+  50 us limit.
+- Candidate to fly against today's set on a radio switch: angle P 3.23, rate P
+  0.0508, I 0.0989, D 0.00043, stick feedforward 0.45, predictor 30 ms, I limit
+  70 us.
+
 ## Phase 3: see the ground (optical flow + lidar)
 
 This is what reduces drift.
