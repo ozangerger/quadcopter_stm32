@@ -172,6 +172,23 @@ of more than 100 Pa (about 8 m; flight noise reaches 3 m):
 The registers should read PRS_CFG `53`, TMP_CFG `20` or `a0`, MEAS_CFG `x7` (top bits are the
 ready flags) and CFG_REG `00`. PC test: `tests/baroguard/run.sh`.
 
+## Replaying a log in 3D (Rerun)
+
+```sh
+pip install rerun-sdk                        # once; written with 0.46.1
+scripts/log2rerun.py logs/flight_52.csv      # without a file: the newest flight
+rerun logs/plot/flight_52.rrd
+```
+
+The drone takes the logged roll, pitch and yaw at a cleaned-up barometer height (`replay_cm` in the height plot, next to the raw `alt_cm`), the thin green outline is
+the roll and pitch setpoint, and the arrows are the motor commands (front red, rear blue). The plots
+share its time line. The log has no horizontal position, so the drone stays above one spot; the
+height is as rough as the barometer and the yaw drifts.
+
+For the 3D drone the height is averaged over 1 s, held at zero until take-off (guessed from the
+throttle) and after the motors stop, and the drift between the two is taken out. It is for viewing:
+use `alt_cm` for any analysis.
+
 ## Replaying a log (PlotJuggler)
 
 ```sh
