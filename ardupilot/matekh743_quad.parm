@@ -93,3 +93,33 @@ PSC_D_ACC_I 0.05
 # Log raw IMU batches for the harmonic notch (hover 30 s with no input, then
 # review the FFT). The notch itself stays off until that log exists.
 INS_LOG_BAT_MASK 1
+
+# Yaw integrator: this frame needs the CCW motor pair 110-150 us above the CW pair
+# to hold yaw. With the default 0.018 the integrator took about 15 s to build it
+# and the heading drifted 4-7 deg at the start of the flight (log 4, 2026-12-15).
+# 0.05 should build it in about 5 s. Lower it if yaw turns twitchy or slow.
+ATC_RAT_YAW_I 0.05
+
+# After log 5 (2026-12-15), two flights.
+# Yaw: the 0.05 integrator halved the start-up heading error (mean 4.8 -> 2.4 deg
+# over 15 s) but the CCW pair still sits 100-170 us above the CW pair. 0.09.
+ATC_RAT_YAW_I 0.09
+# Full yaw stick was 202 deg/s; the old firmware limits yaw to 90 deg/s.
+PILOT_Y_RATE 90
+# Rate-loop logging: ATT/RATE/PID were only 8 Hz, too slow to see oscillation.
+# DIV 1 logs every rate-loop sample; the log files get large.
+FSTRATE_ENABLE 1
+FSTRATE_DIV 1
+# Harmonic notch from the batch FFT in the hover (peaks 82 Hz and its third
+# harmonic 245 Hz; weaker 64 and 206 Hz from the slower front-left motor).
+# Throttle-based, reference = hover thrust. Needs a reboot.
+INS_HNTCH_ENABLE 1
+INS_HNTCH_MODE 1
+INS_HNTCH_FREQ 82
+INS_HNTCH_BW 40
+INS_HNTCH_REF 0.25
+INS_HNTCH_HMNCS 5
+INS_HNTCH_ATT 40
+# Log 6 showed ATT/RATE/PID still at 10 Hz with FSTRATE_ENABLE alone: also set the
+# fast-attitude bit (bit 0) of LOG_BITMASK (default 180222).
+LOG_BITMASK 180223

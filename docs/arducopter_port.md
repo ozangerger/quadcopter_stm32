@@ -117,6 +117,49 @@ Needs a setting, not a wire:
   Harmonic notch stays off until a hover log exists.
 - Not done: props-on checks, vibration, hover, notch, PID tuning.
 
+## Flight results (2026-12-15)
+
+Log 4 (first flight) and log 5 (two flights), Stabilize, 10" props.
+
+- Hover steadiness, log 5 flight B: roll error sd 0.9 deg, pitch 0.7 deg.
+  Log 4 was 1.6 and 1.1 deg (attitude sd), the old firmware 1.7 and 1.4-1.7.
+- Yaw heading error with the stick centred, first 15 s: 4.8 deg (log 4,
+  integrator 0.018) to 2.4 deg (log 5 flight A, integrator 0.05). The CCW motor
+  pair still runs 100-170 us above the CW pair to hold yaw.
+- Yaw altitude dip: with the throttle stick fixed at 1500 us and yaw right at
+  about 110 deg/s, the climb rate went from +0.2 to -0.5 m/s (about 0.6 m on the
+  baro) while the summed motor output stayed constant, so it is not the mixer.
+  The baro near the ground is unreliable (prop wash), so treat it loosely.
+- Full yaw stick was 202 deg/s (`PILOT_Y_RATE`), the old firmware limits to 90.
+- Vibration in hover: IMU0 up to 14 / 18.5 / 17 m/s2, marginal. A hard landing
+  at 132 s of log 5 flight A (full roll stick, then throttle cut) gave 74 m/s2
+  and 30 clip counts.
+- Gyro FFT (hover, raw IMU batches): peaks at 82 Hz and its third harmonic
+  245 Hz, weaker at 64 and 206 Hz.
+- The arm switch (CH5 low) did not disarm the quad in flight. It was armed with
+  the rudder (`ARMING_RUDDER 2`) in flight B.
+- ATT, RATE and PID were logged at only 8 Hz, so rate-loop oscillation is not
+  visible. Fast rate logging is now on.
+
+Changed after this: yaw I 0.09, `PILOT_Y_RATE` 90, fast rate logging,
+harmonic notch on (82 Hz, bandwidth 40, harmonics 1 and 3, throttle-based,
+reference 0.25). Check the next hover log with the notch on: the 82 Hz peak
+should drop, and only then raise `INS_GYRO_FILTER`.
+
+Log 6 (hover 42-76 s, notch on, yaw I 0.09, `PILOT_Y_RATE` 90):
+
+- Notch centre tracked 79-87 Hz. Roll and pitch D-term rms halved
+  (0.023-0.033 to 0.014-0.015), motor output spread fell from 22-65 us to
+  18-20 us. Roll error sd 1.0 deg, pitch 0.9 deg, same as before.
+- Yaw heading error with the stick centred: 3.5 deg mean over the first 15 s,
+  0.7 deg over the next 15 s. The CCW pair still runs 110-165 us above the CW
+  pair.
+- Raw vibration unchanged (IMU0 up to 13 / 19 / 16.5 m/s2, no clipping): the
+  notch filters the controller input only. Props or the front-left motor are
+  the remaining fix.
+- ATT, RATE and PID were still 10 Hz: `FSTRATE_ENABLE` needs the fast-attitude
+  bit too, so `LOG_BITMASK` is now 180223. Not yet verified in a log.
+
 ## How to compare
 
 Same battery, props, mounting and weather. Same manoeuvres: hover for 60 s,
