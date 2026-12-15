@@ -93,7 +93,13 @@ Needs a setting, not a wire:
   Open: the receiver also drives CH5 to 1000 us (the disarm position) in
   failsafe. On the desk it disarmed 5 s after the failsafe; whether that was
   the landing detector or CH5 is not known. Check before relying on it in the air.
-- Not done: props-on checks, vibration, hover, tuning for 10" props.
+- Initial tuning for 10" props set (see the end of the `.parm` file): gyro
+  filter 40 Hz, accel filter 10 Hz, roll/pitch acceleration limit 1100, yaw 200,
+  thrust expo 0.65, hover 0.25 with learning, altitude gains from hover, raw
+  IMU logging on. Rate PID gains are the 5-inch defaults on purpose (the docs
+  call them usually safe for a first hover); halve all six if it oscillates.
+  Harmonic notch stays off until a hover log exists.
+- Not done: props-on checks, vibration, hover, notch, PID tuning.
 
 ## How to compare
 

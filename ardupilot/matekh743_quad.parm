@@ -63,3 +63,33 @@ COMPASS_ENABLE 0
 # by a 180 deg pitch. 12 = PITCH_180. Tilt test 2026-12-15: ROLL_180 (8) gave
 # the wrong sign on both pitch and roll, so a further yaw 180 is needed.
 AHRS_ORIENTATION 12
+
+# --- Tuning for 10 inch props, 3S (ArduPilot docs: setting-up-for-tuning and
+# initial-tuning-flight, read 2026-12-15). PID gains are left at the defaults:
+# the docs call them usually safe for first hovers; halve all six rate P, I, D
+# if it oscillates. Names are the 4.7 ones (PSC_D_ACC_*, not PSC_ACCZ_*).
+INS_ACCEL_FILTER 10
+INS_GYRO_FILTER 40
+ATC_ACC_P_MAX 1100
+ATC_ACC_R_MAX 1100
+ATC_ACC_Y_MAX 200
+# rate filters = INS_GYRO_FILTER / 2, yaw error filter 2
+ATC_RAT_RLL_FLTD 20
+ATC_RAT_RLL_FLTT 20
+ATC_RAT_PIT_FLTD 20
+ATC_RAT_PIT_FLTT 20
+ATC_RAT_YAW_FLTT 20
+ATC_RAT_YAW_FLTE 2
+MOT_THST_EXPO 0.65
+MOT_SPIN_MAX 0.95
+ATC_THR_MIX_MAN 0.1
+# Hover throttle: docs say 0.25 or lower than expected, then learn in flight.
+# Old firmware hovered at 1450-1540 us, i.e. about 0.45-0.55.
+MOT_THST_HOVER 0.25
+MOT_HOVER_LEARN 2
+# Altitude controller from MOT_THST_HOVER: P = 0.1 x hover, I = 0.2 x hover
+PSC_D_ACC_P 0.025
+PSC_D_ACC_I 0.05
+# Log raw IMU batches for the harmonic notch (hover 30 s with no input, then
+# review the FFT). The notch itself stays off until that log exists.
+INS_LOG_BAT_MASK 1
