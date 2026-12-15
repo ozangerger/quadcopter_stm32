@@ -5,3 +5,4 @@ __pycache__/
 logs/sd/
 logs/imu/
 logs/plot/
+videos/

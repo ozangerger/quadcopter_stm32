@@ -189,6 +189,49 @@ For the 3D drone the height is averaged over 1 s, held at zero until take-off (g
 throttle) and after the motors stop, and the drift between the two is taken out. It is for viewing:
 use `alt_cm` for any analysis.
 
+## Video of a flight
+
+```sh
+uv run scripts/log2video.py logs/flight_41.csv                                   # no footage
+uv run scripts/log2video.py logs/flight_55.csv --video clip.mp4 --motors-at 7.3  # with footage
+```
+
+A 16:9 video in real time: your footage beside the 3D attitude, the last 8 s of roll and pitch control command
+against actual, both sticks and the modes.
+`--motors-at` is the time in the footage at which the motors start. `--from` and `--to` (seconds since
+arming) cut a part. `uv` installs what the script needs.
+
+**The path without footage is an estimate, not a measurement** (the logs hold no position). Tilt
+gives a horizontal acceleration, the drag is 0.2 1/s (from the horizontal accelerometer readings of
+flights 33 to 54: 0.07 to 0.30), and the average tilt and drift slower
+than 20 s are removed. It can show back-and-forth movements of a few seconds, not where the drone
+ended up. On flight 42 it gives about the +-2 m the pilot remembered.
+
+For footage: phone on a fixed stand behind the drone, landscape, 1080p, sound on, one take from
+before arming to after disarming.
+
+Alt hold and height help come from the logged `alt_hold` state; the delay predictor is shown only for
+flight 44, the one flight where its switch is known from the log.
+
+## Measuring the path with two cameras
+
+`scripts/triangulate.py` checks the estimated path above against a measurement. With two fixed
+cameras filming the same flight (synchronised as for `log2video.py`) it finds the drone in each frame,
+works out where the cameras stand from those sightings, and takes the scale and the vertical from the
+lens heights above the floor (`--height1`, `--height2`) and the drone's resting place at the start.
+Focal lengths are in pixels for a picture 960 px wide (`--focal1`, `--focal2`), taken from the lens.
+
+    uv run scripts/triangulate.py logs/flight_55.csv --video1 IMG_2744.MOV --motors-at1 70.19 \
+        --video2 dji.mp4 --motors-at2 68.44 --from 3 --to 83
+
+Flight 55, iPhone ultra-wide (400) and DJI Osmo Pocket 3 (560), lenses 0.657 and 0.655 m up: the
+estimate, turned and shifted by one fitted angle and offset, is 0.26 m rms from the measurement (the
+path itself moves 0.63 m rms; correlation 0.6 sideways, 0.96 along). Other plausible focal lengths
+give 0.26 to 0.31 m. The cameras' distance apart is not pinned down by the drone alone (1.3 to 2.3 m
+depending on the focal lengths), so treat absolute positions as good to about +-20%. The drone can
+only be measured where both cameras see it, below about 1.2 m. The measured height also showed the
+barometer reading 0.4 m too high at one point during the climb.
+
 ## Replaying a log (PlotJuggler)
 
 ```sh
