@@ -4,9 +4,10 @@ Goal: fly the same airframe with ArduCopter (MatekH743 target) and compare it
 with this firmware, with no change to the wiring. Starter parameters:
 [`ardupilot/matekh743_quad.parm`](../ardupilot/matekh743_quad.parm).
 
-Status: **plan only**. Nothing has been flashed yet. Every parameter name and
-value in the `.parm` file is from memory and must be checked against the
-ArduCopter version that is loaded (the GCS shows an unknown name as an error).
+Status: V4.7.3 flashed 2026-12-15 over DFU, board connects over USB (MAVProxy).
+Every parameter name in the `.parm` file exists in the 4.7.3 dump of the board;
+the values are untested. The factory dump is in `~/ardupilot_fw/first_connect/`
+(outside the repo).
 
 ## Why no rewiring
 
@@ -17,7 +18,7 @@ needs a setting instead of a new wire.
 | Item | ArduPilot side |
 |---|---|
 | ICM42688 on SPI1 + SPI4, DPS310 on I2C2 | auto-detected |
-| iBUS on RX6 (USART6) | default RC serial port; check the protocol is iBUS/auto |
+| iBUS on RX6 (USART6) | SERIAL7 here; set its protocol to 23 (RCIN), the default is off |
 | S1–S4 on PB0, PB1, PA0, PA1 | motor outputs; normal PWM, not DShot, 400 Hz |
 | VBAT on PC0 | analog battery monitor; multiplier 10.91 (measured, see `board.h`) |
 | SD card | ArduPilot dataflash log (FAT card) |
@@ -53,7 +54,8 @@ Needs a setting, not a wire:
 
 1. **Back up.** Commit hash and `fw.bin` of the last flown build, saved.
 2. **Download** the `MatekH743` Copter stable build, the `_with_bl` file
-   (first flash includes the bootloader). Record the version here.
+   (first flash includes the bootloader). Downloaded 2026-12-15: ArduCopter
+   V4.7.3 stable, sha256 of `arducopter_with_bl.hex` starts `4b500d38`.
 3. **Flash** over DFU (BOOT + USB). Connect with QGroundControl or MAVProxy.
 4. **Load** the `.parm` file, props off. Check every parameter was accepted.
 5. **Bench, props off, no battery:**
@@ -68,6 +70,30 @@ Needs a setting, not a wire:
 7. **Tethered or low hover** in Stabilize. Then AltHold.
 8. **Tune:** initial-tuning-parameters calculator for 10" props, harmonic
    notch from the log, then AutoTune.
+
+## Bench results (2026-12-15, V4.7.3, props off)
+
+- Flash over DFU worked; connects over USB as two MAVLink ports (the second,
+  SERIAL8, is free for scripts while a GCS holds the first).
+- RC: needed `SERIAL7_PROTOCOL 23`. Receiver only sends iBUS frames once the
+  transmitter is on. Sticks read 1000-2000.
+- Orientation: `AHRS_ORIENTATION 12` (PITCH_180). Tilt test: nose up +28 deg
+  pitch, right side down +29 deg roll. `ROLL_180` had both signs wrong.
+- 6-position accel calibration done (trim roll -0.37, pitch -1.86, taken on the
+  desk, which may not be level; redo the level trim on the airframe).
+- Motor test A to D: front-right CCW, rear-right CW, rear-left CCW,
+  front-left CW. Matches the output remap. Motors spin at the 1100 us idle.
+- Armed stick test: pitch forward, roll right and yaw right move the right
+  motors (pitch: rear up; roll: left up; yaw right: S1 and S3 up). `RC2_REVERSED 1`
+  is right.
+- Arm switch: SwA at 2000 us (down) arms, 1000 us (up) disarms.
+- Failsafe: transmitter off gave "Radio Failsafe" within about 1 s, mode LAND
+  (9), receiver throttle 900 us, motors on until landed, then disarmed. The
+  mode stays LAND after the radio returns; change SwC or reboot to leave it.
+  Open: the receiver also drives CH5 to 1000 us (the disarm position) in
+  failsafe. On the desk it disarmed 5 s after the failsafe; whether that was
+  the landing detector or CH5 is not known. Check before relying on it in the air.
+- Not done: props-on checks, vibration, hover, tuning for 10" props.
 
 ## How to compare
 

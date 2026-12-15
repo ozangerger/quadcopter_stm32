@@ -1,6 +1,6 @@
 # Starter parameters, ArduCopter on Matek H743-SLIM V3 (MatekH743 target).
-# NOT VERIFIED: written from memory, check each name and value against the
-# loaded version. See docs/arducopter_port.md.
+# Parameter names checked against a 4.7.3 dump of the board (2026-12-15), values
+# are still untested. See docs/arducopter_port.md.
 
 # Frame: Quad X
 FRAME_CLASS 1
@@ -17,7 +17,8 @@ SERVO4_FUNCTION 35
 MOT_PWM_TYPE 0
 MOT_PWM_MIN 1000
 MOT_PWM_MAX 2000
-# 400 Hz frame: set the PWM output rate parameter of this version to 400.
+# 400 Hz frame (default is 490)
+RC_SPEED 400
 # MOT_SPIN_ARM / MOT_SPIN_MIN: find on the bench (SimonK start threshold).
 
 # Battery: 3S, voltage only (no current sensor), divider measured 10.91
@@ -26,9 +27,24 @@ BATT_VOLT_MULT 10.91
 MOT_BAT_VOLT_MAX 12.6
 MOT_BAT_VOLT_MIN 9.9
 
-# Receiver: iBUS on USART6 (SERIAL6 is the default RC port on this board)
+# Receiver: iBUS on USART6 = SERIAL7 on this board (order OTG1 UART7 USART1
+# USART2 USART3 UART8 UART4 USART6). Its default protocol is -1, which is why
+# the first pre-arm check said "RC not found".
+SERIAL7_PROTOCOL 23
 # Right stick up reads 2000 us here, ArduPilot wants forward = low
 RC2_REVERSED 1
+# Sticks measured 1000-2000 us (default calibration is 1100-1900)
+RC1_MIN 1000
+RC1_MAX 2000
+RC1_TRIM 1500
+RC2_MIN 1000
+RC2_MAX 2000
+RC2_TRIM 1500
+RC3_MIN 1000
+RC3_MAX 2000
+RC4_MIN 1000
+RC4_MAX 2000
+RC4_TRIM 1500
 
 # Switches: CH5 SwA arm, CH6 SwC 3-position flight mode
 RC5_OPTION 153
@@ -43,6 +59,7 @@ FS_THR_VALUE 925
 # No compass, no GPS
 COMPASS_ENABLE 0
 
-# Board orientation: measured chip-to-body differs from hwdef by 180 deg pitch.
-# Value unverified, confirm on the bench before arming:
-# AHRS_ORIENTATION 12
+# Board orientation: the measured chip-to-body mapping differs from the hwdef
+# by a 180 deg pitch. 12 = PITCH_180. Tilt test 2026-12-15: ROLL_180 (8) gave
+# the wrong sign on both pitch and roll, so a further yaw 180 is needed.
+AHRS_ORIENTATION 12
