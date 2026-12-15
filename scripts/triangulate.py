@@ -83,10 +83,18 @@ def solve(t, p1, p2, f1, f2, h1, h2, rest_height, rest_window):
                                               threshold=3.0 / (0.5 * (f1 + f2)))
     inliers = inliers.ravel().astype(bool)
     _, rot, shift, _ = cv2.recoverPose(essential, n1[inliers], n2[inliers])
+    # Triangulate every paired sighting. The track keeps those that fit the geometry within 6 px; the
+    # resting place uses all of its window, because at the edge of a wide lens the simple lens model is
+    # off by a few pixels and RANSAC may reject the drone sitting there.
     points = cv2.triangulatePoints(np.hstack([np.eye(3), np.zeros((3, 1))]), np.hstack([rot, shift]),
-                                   n1[inliers].T, n2[inliers].T)
+                                   n1.T, n2.T)
     points = (points[:3] / points[3]).T
-    t = t[inliers]
+    x1, x2 = np.column_stack([n1, np.ones(len(n1))]), np.column_stack([n2, np.ones(len(n2))])
+    ex1, etx2 = x1 @ essential.T, x2 @ essential
+    misfit = np.sqrt(np.sum(x2 * ex1, axis=1) ** 2 / (ex1[:, 0] ** 2 + ex1[:, 1] ** 2 + etx2[:, 0] ** 2
+                                                       + etx2[:, 1] ** 2)) * 0.5 * (f1 + f2)
+    in_window = (t > rest_window[0]) & (t < rest_window[1])
+    fits = misfit < 6.0
     second = (-rot.T @ shift).ravel()                                 # camera 2, camera 1 at the origin
     # Gravity, in camera-1 axes: both cameras level and at the same height. Three conditions on one
     # direction; the smallest singular vector satisfies them best, and the residuals say how well.
@@ -94,7 +102,7 @@ def solve(t, p1, p2, f1, f2, h1, h2, rest_height, rest_window):
     g = np.linalg.svd(rows)[2][-1]
     g = g if g[1] > 0 else -g                                         # camera y points down
     residual = np.degrees(np.arcsin(np.abs(rows @ g)))
-    rest = np.median(points[(t > rest_window[0]) & (t < rest_window[1])], axis=0)
+    rest = np.median(points[in_window], axis=0)
     scale = (h1 - rest_height) / (g @ rest)
     up = -g
     east = np.cross(up, [0, 0, 1.0])
@@ -102,9 +110,11 @@ def solve(t, p1, p2, f1, f2, h1, h2, rest_height, rest_window):
     north = np.cross(up, east)
     metric = points * scale
     world = np.column_stack([metric @ east, metric @ north, h1 + metric @ up])
-    origin = np.median(world[(t > rest_window[0]) & (t < rest_window[1])], axis=0)
+    origin = np.median(world[in_window], axis=0)
     world[:, :2] -= origin[:2]
-    return t, world, dict(residual=residual, baseline=scale * np.linalg.norm(second), inliers=inliers.sum())
+    keep = fits | in_window
+    t, world = t[keep], world[keep]
+    return t, world, dict(residual=residual, baseline=scale * np.linalg.norm(second), inliers=int(keep.sum()))
 
 
 def align(estimate, t_log, t, world):
@@ -129,7 +139,7 @@ def align(estimate, t_log, t, world):
 
 VID1 = (24, 124, 954, 647)                 # the main angle, 930 x 523, 16:9
 VID2 = (966, 124, 1896, 647)               # the second angle
-OVER = (36, 385, 286, 635)                 # small overlay on the main angle: path seen from above
+OVER = (36, 395, 336, 635)                 # small overlay on the main angle: the drone's attitude, 300 x 240
 GREEN = lv.AQUA
 LOG_COLOUR, CMD_COLOUR = lv.BLUE, lv.ORANGE
 
@@ -210,7 +220,8 @@ def render(path, log, out, args, t, world, estimate_xy, window):
     yaw = on(log["yaw"] - log["yaw"][first_on])                  # heading relative to take-off, deg
     stick = on((log["rc_yaw"] - 1500) / 5.0)                     # yaw stick, % of full deflection
     yaw_lim = nice(max(np.abs(yaw).max(), 10), 15)
-    extent = nice(max(np.nanmax(np.abs(measured[:, :2])), np.abs(estimate).max()) + 0.1, 0.5)
+    q = lv.quaternions(roll, pitch, yaw)
+    motors = [on(log[f"m{i}"]) for i in range(1, 5)]
     pos_lim = nice(max(np.nanmax(np.abs(measured[:, :2])), np.abs(estimate).max()), 0.5)
     ang_lim = nice(max(np.abs(roll).max(), np.abs(sp_roll).max(), np.abs(pitch).max(), np.abs(sp_pitch).max()), 5)
     alt_hi = nice(max(height.max(), 1.0), 0.5)
@@ -222,9 +233,6 @@ def render(path, log, out, args, t, world, estimate_xy, window):
     c.rect(*VID1, fill=lv.PANEL)
     c.rect(*VID2, fill=lv.PANEL)
     ox0, oy0, ox1, oy1 = OVER
-    ocx, ocy = (ox0 + ox1) / 2, (oy0 + oy1) / 2 + 6
-    scale = (ox1 - ox0 - 24) / (2 * extent)
-    to_screen = lambda p: (ocx + scale * p[0], ocy - scale * p[1])
 
     def shade(image, box, amount=0.6):
         r = [v * lv.SS for v in box]
@@ -240,7 +248,6 @@ def render(path, log, out, args, t, world, estimate_xy, window):
          "-s", f"{lv.W}x{lv.H}", "-r", str(lv.FPS), "-i", "-", *sound, "-c:v", "libx264", "-crf", "22",
          "-pix_fmt", "yuv420p", "-t", f"{len(grid) / lv.FPS:.3f}", "-movflags", "+faststart", str(out)],
         stdin=subprocess.PIPE)
-    trail = 6 * lv.FPS
     cols = [(24 + i * 629, 24 + i * 629 + 613) for i in range(3)]
     rows = [(659, 853), (863, 1057)]
     boxes = [(cols[i][0], rows[r][0], cols[i][1], rows[r][1]) for r in range(2) for i in range(3)]
@@ -250,22 +257,13 @@ def render(path, log, out, args, t, world, estimate_xy, window):
         for frame_, box in ((footage.next(), VID1), (inset.next(), VID2)):
             image.paste(frame_.resize(((box[2] - box[0]) * lv.SS, (box[3] - box[1]) * lv.SS)),
                         (box[0] * lv.SS, box[1] * lv.SS))
-        shade(image, OVER)                                       # the overlay on the main angle
-        shade(image, (OVER[0], OVER[3] - 34, OVER[2], OVER[3]), 0.3)
-        for g in np.arange(-extent, extent + 0.01, 0.5):
-            c.line([to_screen((g, -extent)), to_screen((g, extent))], lv.LINE, 1)
-            c.line([to_screen((-extent, g)), to_screen((extent, g))], lv.LINE, 1)
-        lo = max(0, k - trail)
-        if k - lo > 1:
-            c.line([to_screen(p) for p in estimate[lo:k + 1:2]], LOG_COLOUR, 4)
-        for j in np.where(np.isfinite(measured[lo:k + 1, 0]))[0][::2]:
-            c.circle(*to_screen(measured[lo + j]), 2.5, fill=GREEN)
-        c.circle(*to_screen(estimate[k]), 8, outline=LOG_COLOUR, width=3)
-        if np.isfinite(measured[k, 0]):
-            c.circle(*to_screen(measured[k]), 5, fill=GREEN)
-        c.text(ox0 + 10, oy0 + 6, "from above · 0.5 m squares", 14, lv.MUTED)
+        shade(image, OVER, 0.7)                                  # the overlay on the main angle: attitude
+        tile = image.crop([v * lv.SS for v in OVER])
+        lv.drone(lv.Canvas(tile), (0, 0, ox1 - ox0, oy1 - oy0), q[k], [m[k] for m in motors])
+        image.paste(tile, (ox0 * lv.SS, oy0 * lv.SS))
+        c.text(ox0 + 10, oy0 + 8, "attitude and heading, onboard log", 14, lv.INK)
         c.text(ox0 + 10, oy1 - 8, f"height {height[k]:.1f} m", 20, lv.INK, anchor="ld", bold=True)
-        c.text(ox1 - 10, oy1 - 8, f"{now:.1f} s", 18, lv.MUTED, anchor="rd")
+        c.text(ox1 - 10, oy1 - 8, f"{now:.1f} s", 18, lv.INK, anchor="rd")
         c.text(VID1[2] - 10, VID1[3] - 8, "iPhone ultra-wide", 16, lv.INK, anchor="rd")
         c.text(VID2[2] - 10, VID2[3] - 8, "DJI Osmo Pocket 3", 16, lv.INK, anchor="rd")
         panel(c, boxes[0], "x position", grid, now, [(estimate[:, 0], LOG_COLOUR, "onboard log"),

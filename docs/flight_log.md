@@ -224,13 +224,15 @@ Focal lengths are in pixels for a picture 960 px wide (`--focal1`, `--focal2`), 
     uv run scripts/triangulate.py logs/flight_55.csv --video1 IMG_2744.MOV --motors-at1 70.19 \
         --video2 dji.mp4 --motors-at2 68.44 --from 3 --to 83
 
-Flight 55, iPhone ultra-wide (400) and DJI Osmo Pocket 3 (560), lenses 0.657 and 0.655 m up: the
-estimate, turned and shifted by one fitted angle and offset, is 0.26 m rms from the measurement (the
-path itself moves 0.63 m rms; correlation 0.6 sideways, 0.96 along). Other plausible focal lengths
-give 0.26 to 0.31 m. The cameras' distance apart is not pinned down by the drone alone (1.3 to 2.3 m
-depending on the focal lengths), so treat absolute positions as good to about +-20%. The drone can
-only be measured where both cameras see it, below about 1.2 m. The measured height also showed the
-barometer reading 0.4 m too high at one point during the climb.
+Settings used: iPhone ultra-wide (focal 400) and DJI Osmo Pocket 3 (560), lenses 0.657 and 0.655 m up.
+The estimate, turned and shifted by one fitted angle and offset, against the cameras (rms error, and how much
+the path itself moves): flight 55 0.27 m (0.61 m), flight 56 0.27 m (0.52 m), flight 57 0.29 m (0.34 m, a
+hover with yaw turns, so there is little to follow). Other plausible focal lengths change the error by
+0.05 m or less. The cameras' distance apart is not pinned down by the drone alone (1.3 to 2.3 m depending
+on the focal lengths on flight 55), so treat absolute positions as good to about +-20%. The drone can only
+be measured where both cameras see it, below about 1.2 m. Near the edge of the picture the simple lens
+model is a few pixels off; the resting place at the start is therefore taken from all sightings in its
+window, not only those that fit.
 
 ## Replaying a log (PlotJuggler)
 
