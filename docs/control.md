@@ -2,8 +2,9 @@
 
 Decisions for frame layout, mixing, estimation and the control loops. Hardware
 and pins are in [hardware.md](hardware.md), calibration in
-[calibration.md](calibration.md). Block diagram with all signals and units:
-[controller_block_diagram.svg](controller_block_diagram.svg).
+[calibration.md](calibration.md). Block diagram of the roll and pitch loops, drawn
+from the source by [`scripts/gen_attitude_diagram.py`](../scripts/gen_attitude_diagram.py):
+[attitude_loops.svg](attitude_loops.svg).
 
 ## Frame layout: X
 
