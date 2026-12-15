@@ -90,9 +90,25 @@ Needs a setting, not a wire:
 - Failsafe: transmitter off gave "Radio Failsafe" within about 1 s, mode LAND
   (9), receiver throttle 900 us, motors on until landed, then disarmed. The
   mode stays LAND after the radio returns; change SwC or reboot to leave it.
-  Open: the receiver also drives CH5 to 1000 us (the disarm position) in
-  failsafe. On the desk it disarmed 5 s after the failsafe; whether that was
-  the landing detector or CH5 is not known. Check before relying on it in the air.
+  The receiver also drives CH5 to 1000 us (the disarm position) in failsafe.
+  Evidence: CH5 went 2000 -> 1000 at the failsafe and the board stayed armed
+  for about 5 s (the log shows CH5 low and armed together), then disarmed on the
+  desk, probably the landing detector. A working switch disarms at once (SwA up
+  disarmed within a second in the stick test), so the aux switch seems to be
+  ignored during the failsafe. Source (Copter-4.7.3, `RC_Channel::read_aux`) has
+  no failsafe check in that function; the caller `read_aux_all` was not read, so
+  the source does not confirm it. Not proven in flight. Insurance, done and
+  tested 2026-12-15: the transmitter failsafe for CH5 is saved at 2000 us (SwA
+  in the arm position). With the transmitter off, CH5 reads 2000, the failsafe
+  fires, the board stays disarmed on the ground and ArduCopter refuses to arm
+  ("Radio failsafe on"); when the transmitter returns CH5 goes back to its real
+  position. The first try left CH5 at 1000: the save had not taken, so check
+  the value after any transmitter change. A repeat run gave the same result, and
+  also armed in Stabilize at zero throttle, then transmitter off: "Radio
+  Failsafe - Disarming", disarmed at once (the zero-throttle case above).
+  Also from the source: in Stabilize, if throttle is already at zero when the
+  failsafe fires, `should_disarm_on_failsafe` disarms instead of landing. With
+  throttle above zero it lands (the zero flag needs 400 ms).
 - Initial tuning for 10" props set (see the end of the `.parm` file): gyro
   filter 40 Hz, accel filter 10 Hz, roll/pitch acceleration limit 1100, yaw 200,
   thrust expo 0.65, hover 0.25 with learning, altitude gains from hover, raw
