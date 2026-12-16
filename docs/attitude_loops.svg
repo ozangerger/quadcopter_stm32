@@ -7,10 +7,11 @@
 </defs><rect width="100%" height="100%" fill="#fff"/>
 <text x="40" y="45" font-size="28" fill="#111111" text-anchor="start" font-weight="bold">ROLL AND PITCH ATTITUDE LOOPS (as flown: predictor off)</text>
 <text x="40" y="75" font-size="18" fill="#808080" text-anchor="start" font-weight="normal">Same structure for both axes. Names and values are read from src/controller.c by scripts/gen_attitude_diagram.py.</text>
-<rect x="25" y="290" width="230" height="100" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
-<text x="140" y="321" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Stick to angle</text>
-<text x="140" y="347" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">DEADBAND_US = 8 µs</text>
-<text x="140" y="371" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">MAX_ANGLE = 30°</text>
+<rect x="25" y="285" width="230" height="110" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="140" y="309" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Stick to angle</text>
+<text x="140" y="335" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">DEADBAND_US = 8 µs</text>
+<text x="140" y="359" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">÷ 492 µs, limit ±1</text>
+<text x="140" y="383" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">MAX_ANGLE = 30°</text>
 <polyline points="255,340 330,340" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
 <text x="293" y="368" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">θ sp [rad]</text>
 <circle cx="350" cy="340" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
@@ -75,6 +76,38 @@
 <text x="1635" y="321" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Mixer</text>
 <text x="1635" y="347" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">roll, pitch,</text>
 <text x="1635" y="371" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">yaw, collective</text>
+<polyline points="1635,390 1635,435" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1645" y="420" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">τ × table</text>
+<text x="1605" y="452" font-size="16" fill="#111111" text-anchor="middle" font-weight="bold">MIX[4][3] lookup table</text>
+<rect x="1500" y="462" width="225" height="140" fill="#fff" stroke="#000" stroke-width="1.5"/>
+<rect x="1500" y="462" width="225" height="28" fill="#e8e8e8" stroke="#000" stroke-width="1.5"/>
+<line x1="1560" y1="462" x2="1560" y2="602" stroke="#000" stroke-width="1"/>
+<line x1="1615" y1="462" x2="1615" y2="602" stroke="#000" stroke-width="1"/>
+<line x1="1670" y1="462" x2="1670" y2="602" stroke="#000" stroke-width="1"/>
+<line x1="1500" y1="490" x2="1725" y2="490" stroke="#000" stroke-width="1"/>
+<line x1="1500" y1="518" x2="1725" y2="518" stroke="#000" stroke-width="1"/>
+<line x1="1500" y1="546" x2="1725" y2="546" stroke="#000" stroke-width="1"/>
+<line x1="1500" y1="574" x2="1725" y2="574" stroke="#000" stroke-width="1"/>
+<text x="1530" y="483" font-size="16" fill="#000" text-anchor="middle" font-weight="bold"></text>
+<text x="1587.5" y="483" font-size="16" fill="#000" text-anchor="middle" font-weight="bold">roll</text>
+<text x="1642.5" y="483" font-size="16" fill="#000" text-anchor="middle" font-weight="bold">pitch</text>
+<text x="1697.5" y="483" font-size="16" fill="#000" text-anchor="middle" font-weight="bold">yaw</text>
+<text x="1530" y="511" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">M1</text>
+<text x="1587.5" y="511" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">−1</text>
+<text x="1642.5" y="511" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">+1</text>
+<text x="1697.5" y="511" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">+1</text>
+<text x="1530" y="539" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">M2</text>
+<text x="1587.5" y="539" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">−1</text>
+<text x="1642.5" y="539" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">−1</text>
+<text x="1697.5" y="539" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">−1</text>
+<text x="1530" y="567" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">M3</text>
+<text x="1587.5" y="567" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">+1</text>
+<text x="1642.5" y="567" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">−1</text>
+<text x="1697.5" y="567" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">+1</text>
+<text x="1530" y="595" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">M4</text>
+<text x="1587.5" y="595" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">+1</text>
+<text x="1642.5" y="595" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">+1</text>
+<text x="1697.5" y="595" font-size="16" fill="#000" text-anchor="middle" font-weight="normal">−1</text>
 <rect x="260" y="590" width="200" height="80" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
 <text x="360" y="623" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Attitude</text>
 <text x="360" y="649" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">roll, pitch [° → rad]</text>

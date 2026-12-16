@@ -23,7 +23,7 @@ angle_p = float(re.search(r"\.angle_p\s*=\s*([\d.]+)f", block).group(1))
 alt_hold = int(define("ALT_HOLD_ENABLE", main)) == 1
 idle, motor_max = define("CTRL_IDLE", ctrl_h), define("CTRL_MOTOR_MAX", ctrl_h)
 
-d = Diagram(1700, 820, "FLIGHT CONTROLLER: SYSTEM LEVEL",
+d = Diagram(1700, 870, "FLIGHT CONTROLLER: SYSTEM LEVEL",
             "Roll and pitch loops are one box; the parts are drawn in detail in the other diagrams. "
             "Names and values are read from the sources by scripts/gen_system_diagram.py.")
 
@@ -70,27 +70,34 @@ d.box(860, 450, 230, 130, "Attitude", ["Mahony filter", kv("ACC_LPF_HZ", define(
 d.line([(900, 450), (900, 405)])
 d.text(910, 430, "φ θ [°]", 16, YEL, anchor="start")
 
-d.box(240, 430, 330, 220, "Throttle path",
-      [kv("ARM_THR_KNEE_US", define("ARM_THR_KNEE_US", arm), " µs"), "battery comp:",
-       kv("BATT_COMP_MIN", define("BATT_COMP_MIN", main)), kv("BATT_COMP_MAX", define("BATT_COMP_MAX", main)),
-       "height help (SwD):", "VA_MAX_US = ±%g µs" % define("VA_MAX_US", vassist),
-       kv("ALT_HOLD_ENABLE", int(alt_hold)), "detail: height_help, altitude_hold"],
-      line_colors={6: GREY if not alt_hold else WHITE, 7: GREY})
-d.line([(190, 545), (240, 545)])
-d.text(215, 531, "CH3", 16, YEL)
-d.line([(500, 650), (500, 668), (1150, 668), (1150, 375)])
-d.text(1160, 620, "collective [1]", 16, YEL, anchor="start")
+# throttle curve: a lookup with a knee (stick_to_throttle in arming.c)
+run_min = round(1000 + 1000 * idle)
+thr_max, knee_f, knee_us = define("ARM_THR_MAX_US", arm), define("ARM_THR_KNEE_F", arm), define("ARM_THR_KNEE_US", arm)
+d.frame(240, 400, 330, 175, "Throttle curve (lookup)")
+d.plot(270, 440, 270, 80, [(0, run_min), (knee_f, knee_us), (1, thr_max)], (0, 1), (run_min, thr_max),
+       [(0, run_min, "%d" % run_min, 22, -8), (knee_f, knee_us, "%g, %d" % (knee_f, knee_us), -4, -12), (1, thr_max, "%d" % thr_max, -22, 20)])
+d.text(405, 560, "stick above dead zone → collective [µs]", 14, GREY)
+d.line([(190, 490), (240, 490)])
+d.text(215, 476, "CH3", 16, YEL)
+d.line([(405, 575), (405, 600)])
+d.text(415, 593, "µs", 16, YEL, anchor="start")
+d.box(240, 600, 330, 175, "Throttle path",
+      ["battery comp:", kv("BATT_COMP_MIN", define("BATT_COMP_MIN", main)), kv("BATT_COMP_MAX", define("BATT_COMP_MAX", main)),
+       "+ height help ±%g µs" % define("VA_MAX_US", vassist), kv("ALT_HOLD_ENABLE", int(alt_hold))],
+      line_colors={4: GREY if not alt_hold else WHITE})
+d.line([(570, 680), (1150, 680), (1150, 375)])
+d.text(1160, 630, "collective [1]", 16, YEL, anchor="start")
 
 # ---- sensors, below the estimation; the airframe moves them
-d.box(600, 690, 490, 90, "Sensors", ["IMU1 gyro + accel 1 kHz", "DPS310 baro, battery divider"])
-d.line([(715, 690), (715, 580)])
-d.line([(975, 690), (975, 580)])
-d.line([(600, 735), (380, 735), (380, 650)])
-d.text(490, 721, "baro, accel, battery", 16, YEL)
-d.line([(1520, 370), (1520, 735), (1090, 735)], GREY, dash=True)
+d.box(600, 720, 490, 100, "Sensors", ["IMU1 gyro + accel 1 kHz (IMU2: log only)", "DPS310 baro, battery divider"])
+d.line([(715, 720), (715, 580)])
+d.line([(975, 720), (975, 580)])
+d.line([(600, 795), (405, 795), (405, 775)])
+d.text(500, 785, "baro, accel, battery", 16, YEL)
+d.line([(1520, 370), (1520, 770), (1090, 770)], GREY, dash=True)
 d.text(1530, 560, "airframe motion", 16, GREY, anchor="start")
 
-d.text(40, 805, "Lines that cross do not connect; a dot marks a junction. Altitude hold is built but disabled; height help is the vertical damping on SwD.",
+d.text(40, 850, "Lines that cross do not connect; a dot marks a junction. Altitude hold is built but disabled; height help is the vertical damping on SwD.",
        16, GREY, anchor="start")
 
 dest = d.save("docs/system_loop.svg")

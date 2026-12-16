@@ -65,6 +65,45 @@ class Diagram:
             col = "#666" if col == GREY else "#000"
             self.text(x + w / 2, top + 44 + i * 24, line, 18, col)
 
+    def frame(self, x, y, w, h, title, stroke=RED, dash=False, width=2.5):
+        """A block with its title at the top, for blocks that hold a table or a plot."""
+        self.add('<rect x="%g" y="%g" width="%g" height="%g" rx="6" fill="#fff" stroke="%s" stroke-width="%g"%s/>'
+                 % (x, y, w, h, stroke, width, ' stroke-dasharray="9 6"' if dash else ""))
+        self.text(x + w / 2, y + 28, title, 22, "#000", weight="bold")
+
+    def table(self, x, y, col_w, row_h, header, rows, first_w=None):
+        """A small lookup table: a header row, then one row per entry (strings)."""
+        first_w = first_w or col_w
+        widths = [first_w] + [col_w] * (len(header) - 1)
+        total_w, total_h = sum(widths), row_h * (len(rows) + 1)
+        self.add('<rect x="%g" y="%g" width="%g" height="%g" fill="#fff" stroke="#000" stroke-width="1.5"/>' % (x, y, total_w, total_h))
+        self.add('<rect x="%g" y="%g" width="%g" height="%g" fill="#e8e8e8" stroke="#000" stroke-width="1.5"/>' % (x, y, total_w, row_h))
+        cx = x
+        for c, wd in enumerate(widths):
+            if c:
+                self.add('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#000" stroke-width="1"/>' % (cx, y, cx, y + total_h))
+            cx += wd
+        for r in range(1, len(rows) + 1):
+            self.add('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#000" stroke-width="1"/>'
+                     % (x, y + r * row_h, x + total_w, y + r * row_h))
+        for r, row in enumerate([header] + list(rows)):
+            cx = x
+            for c, wd in enumerate(widths):
+                self.text(cx + wd / 2, y + r * row_h + row_h - 7, row[c], 16, "#000", weight="bold" if r == 0 else "normal")
+                cx += wd
+
+    def plot(self, x, y, w, h, pts, xr, yr, labels=()):
+        """A piecewise-linear curve. pts and `labels` are in data units; labels are (px, py, text, dx, dy)."""
+        def px(v): return x + w * (v - xr[0]) / (xr[1] - xr[0])
+        def py(v): return y + h - h * (v - yr[0]) / (yr[1] - yr[0])
+        self.add('<rect x="%g" y="%g" width="%g" height="%g" fill="#fff" stroke="#999" stroke-width="1"/>' % (x, y, w, h))
+        self.add('<polyline points="%s" fill="none" stroke="%s" stroke-width="3"/>'
+                 % (" ".join("%g,%g" % (px(a), py(b)) for a, b in pts), RED))
+        for a, b in pts:
+            self.dot(px(a), py(b), "#000")
+        for a, b, text, dx, dy in labels:
+            self.text(px(a) + dx, py(b) + dy, text, 14, "#000")
+
     def node(self, cx, cy):
         self.add('<circle cx="%g" cy="%g" r="20" fill="#fff" stroke="%s" stroke-width="2.2"/>' % (cx, cy, WHITE))
         self.text(cx, cy + 7, "Σ", 22)
