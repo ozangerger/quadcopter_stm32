@@ -31,6 +31,8 @@ acts on the measured rate, not on the error, so a setpoint step gives no
 derivative kick. The control signal U(s) is the motor differential. The
 disturbance D(s) (centre of gravity offset, wind, the other axis) enters at the
 plant input.
+The values are in the parameter list under the diagram, each with its source
+name; H<sub>ω</sub> and H<sub>θ</sub> share the gyro notch bank (§5).
 
 The same loop as the firmware sees it, with every number from the source:
 [attitude_loops.svg](../attitude_loops.svg).
@@ -177,6 +179,17 @@ phase starts at −270°, and the gain can fall as well as rise before the loop
 goes unstable. The margins therefore come in two directions.
 
 ![open loop Bode plot](roll_pitch_bode.svg)
+
+Red arrows: the phase margin (PM) is the gap between the phase and −180° at the
+gain crossover; each gain margin (GM) is the gap between the magnitude and 0 dB
+at a −180° crossing, upward (the gain may rise by that much) or downward (it
+may fall by that much). The dashed curves have gain and delay each off by 30 %.
+The numbers on the plot and in the table below come from the same computation.
+
+The inner rate loop on its own (the angle loop opened), for tuning the rate PID
+first:
+
+![inner rate loop Bode plot](roll_pitch_bode_rate.svg)
 
 <!-- gen:margins -->
 | Quantity | Nominal | Worst, gain and delay each ±30 % |

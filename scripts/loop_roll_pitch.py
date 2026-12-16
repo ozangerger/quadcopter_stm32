@@ -22,7 +22,7 @@ from xml.sax.saxutils import escape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tune_attitude as ta
-from svgdiagram import ROOT, RED, CYAN, YEL, WHITE, GREY, Diagram, read
+from svgdiagram import ROOT, read
 
 PAGE = ROOT / "docs" / "loops" / "roll_pitch.md"
 SPREAD = 0.30                      # gain and delay off by this much, each way
@@ -101,12 +101,12 @@ def margins(L, low_slope):
     ph -= 2 * np.pi * np.round((ph[0] + low_slope * np.pi / 2) / (2 * np.pi))
     cross = np.flatnonzero(np.diff(np.sign(mag - 1)))
     pm = [(np.degrees(ph[i]) + 180, W[i] / (2 * np.pi)) for i in cross]
-    sheet = np.floor((ph + np.pi) / (2 * np.pi))
-    half = np.flatnonzero(np.diff(sheet))
+    half = np.flatnonzero(np.diff(np.sign(ph + np.pi)))      # -180 degrees only, not -540, -900 ... from the delay
     up = [-20 * np.log10(mag[i]) for i in half if mag[i] < 1]
     down = [20 * np.log10(mag[i]) for i in half if mag[i] > 1]
     return dict(cross=pm, up=min(up) if up else np.inf, down=min(down) if down else np.inf,
-                ms=float(np.max(1 / np.abs(1 + L))), ph=ph)
+                ms=float(np.max(1 / np.abs(1 + L))), ph=ph, cross_at=cross,
+                up_at=[i for i in half if mag[i] < 1], down_at=[i for i in half if mag[i] > 1])
 
 
 def worst_case():
@@ -209,36 +209,73 @@ def build():
 
 
 # ---- figures and diagram ------------------------------------------------------------------------
+def bode(path, title, Lfun, low_slope, ylim_mag, ylim_ph, yticks):
+    """Bode plot of an open loop with its margins marked.
+
+    Phase margin: double arrow between the phase and -180 degrees at each gain crossover. Gain margin:
+    double arrow between the magnitude and 0 dB at each -180 degree crossing, up (gain may rise) or
+    down (gain may fall). The dashed curves have gain and delay each off by SPREAD. The numbers are the
+    ones of the margin table: both come from `margins`.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    f = W / (2 * np.pi)
+    fig, (a, b) = plt.subplots(2, 1, figsize=(8, 6.6), sharex=True)
+    for k, td, style, lab in ((1, ta.TD, "k-", "nominal"), (1 - SPREAD, ta.TD * (1 + SPREAD), "C3--", "gain −30 %, delay +30 %"),
+                              (1 + SPREAD, ta.TD * (1 + SPREAD), "C0--", "gain +30 %, delay +30 %")):
+        L = Lfun(k, td)
+        m = margins(L, low_slope)
+        a.semilogx(f, 20 * np.log10(np.abs(L)), style, lw=1.6 if k == 1 else 1.1, label=lab)
+        b.semilogx(f, np.degrees(m["ph"]), style, lw=1.6 if k == 1 else 1.1)
+        if k == 1:
+            nom, mag_db = m, 20 * np.log10(np.abs(L))
+    arrow = dict(arrowstyle="<->", color="C3", lw=1.6, shrinkA=0, shrinkB=0)
+    BOX = dict(fc="white", ec="none", alpha=.85, pad=1.5)
+    for i in nom["cross_at"]:                                  # phase margin, at each gain crossover
+        fc, ph = f[i], np.degrees(nom["ph"][i])
+        for ax in (a, b):
+            ax.axvline(fc, color="grey", ls=":", lw=.9)
+        a.plot([fc], [0], "ko", ms=4)
+        b.annotate("", xy=(fc, ph), xytext=(fc, -180), arrowprops=arrow)
+        b.text(fc * 1.12, (ph - 180) / 2, "PM = %.0f° at %.2f Hz" % (ph + 180, fc), color="C3", va="center", fontsize=9, bbox=BOX)
+    for idx, kind in ((nom["up_at"], "up"), (nom["down_at"], "down")):
+        for i in idx:                                           # gain margin, at each -180 degree crossing
+            fx, db = f[i], mag_db[i]
+            for ax in (a, b):
+                ax.axvline(fx, color="grey", ls=":", lw=.9)
+            b.plot([fx], [-180], "ko", ms=4)
+            a.annotate("", xy=(fx, db), xytext=(fx, 0), arrowprops=arrow)
+            a.text(fx * 1.12, db / 2, "GM %s %.1f dB at %.2f Hz" % ("↑" if kind == "up" else "↓", abs(db), fx),
+                   color="C3", va="center", fontsize=9, bbox=BOX)
+    a.axhline(0, color="grey", lw=.8)
+    b.axhline(-180, color="grey", lw=.8)
+    a.set_xlim(0.02, 100)
+    a.set_ylim(*ylim_mag)
+    b.set_ylim(*ylim_ph)
+    b.set_yticks(yticks)
+    a.set_ylabel("|L(jω)| [dB]")
+    b.set_ylabel("phase [°]")
+    b.set_xlabel("frequency [Hz]")
+    a.set_title(title)
+    a.legend(loc="upper right")
+    for ax in (a, b):
+        ax.grid(True, which="both", alpha=.3)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
 def figures(r):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     out = ROOT / "docs" / "loops"
     out.mkdir(exist_ok=True)
-    f = W / (2 * np.pi)
-    fig, (a, b) = plt.subplots(2, 1, figsize=(8, 6.4), sharex=True)
-    for k, td, style, lab in ((1, ta.TD, "k-", "nominal"), (1 - SPREAD, ta.TD * (1 + SPREAD), "C3--", "gain −30 %, delay +30 %"),
-                              (1 + SPREAD, ta.TD * (1 + SPREAD), "C0--", "gain +30 %, delay +30 %")):
-        L = loops(k, td)[0]
-        m = margins(L, 3)
-        a.semilogx(f, 20 * np.log10(np.abs(L)), style, label=lab)
-        b.semilogx(f, np.degrees(m["ph"]), style)
-    a.axhline(0, color="grey", lw=.8)
-    b.axhline(-180, color="grey", lw=.8)
-    a.set_xlim(0.02, 100)
-    a.set_ylim(-40, 100)
-    b.set_ylim(-420, -90)
-    b.set_yticks([-360, -270, -180, -90])
-    a.set_ylabel("|L(jω)| [dB]")
-    b.set_ylabel("phase [°]")
-    b.set_xlabel("frequency [Hz]")
-    a.set_title("Roll or pitch, open loop L at the plant input")
-    a.legend()
-    for ax in (a, b):
-        ax.grid(True, which="both", alpha=.3)
-    fig.tight_layout()
-    fig.savefig(out / "roll_pitch_bode.svg")
-    plt.close(fig)
+    bode(out / "roll_pitch_bode.svg", "Roll or pitch: open loop L, angle and rate loop together",
+         lambda k, td: loops(k, td)[0], 3, (-40, 100), (-420, -90), [-360, -270, -180, -90])
+    bode(out / "roll_pitch_bode_rate.svg", "Roll or pitch: inner rate loop alone",
+         lambda k, td: loops(k, td)[1], 2, (-40, 80), (-300, -60), [-270, -180, -90])
     fig, ax = plt.subplots(figsize=(8, 3.8))
     ax.plot(r["s_ff"]["t"], r["s_ff"]["y"] * 10, "k-", label="with feedforward (as flown)")
     ax.plot(r["s_no"]["t"], r["s_no"]["y"] * 10, "C0--", label="feedback only")
@@ -253,104 +290,200 @@ def figures(r):
     plt.close(fig)
 
 
-class SubDiagram(Diagram):
-    """Diagram whose text takes real subscripts: `G_{p}` is a G with a small, lowered p.
-
-    Only the `_{...}` form counts, so source names such as `angle_sp` are left alone.
+class BookDiagram:
+    """Block diagram in the style of Ogata's figures: plain black rectangles with the symbolic transfer
+    function inside, summing junctions drawn as a circle with a cross and the signs inside it, signal
+    names in italics. Text takes `_{sub}` subscripts and ("frac", numerator, denominator) items, so
+    `K_{p}` is a K with a small lowered p. Only the `_{...}` form counts, so `angle_sp` stays as it is.
     """
+    FONT = "DejaVu Serif, Times New Roman, serif"
     SUB = re.compile(r"_\{([^}]*)\}")
+    SR = 26                      # radius of a summing junction
 
-    def text(self, x, y, s, size=18, fill=WHITE, anchor="middle", weight="normal"):
-        if "_{" not in s:
-            return super().text(x, y, s, size, fill, anchor, weight)
-        drop, parts, pos = round(size * 0.28, 1), [], 0
-        for m in self.SUB.finditer(s):
-            parts.append(escape(s[pos:m.start()]))
-            nxt = self.SUB.search(s, m.end())
-            end = nxt.start() if nxt else len(s)
-            parts.append('<tspan dy="%g" font-size="%d">%s</tspan><tspan dy="%g">%s</tspan>'
-                         % (drop, round(size * 0.72), escape(m.group(1)), -drop, escape(s[m.end():end])))
-            pos = end
-        self.add('<text x="%g" y="%g" font-size="%d" fill="%s" text-anchor="%s" font-weight="%s">%s</text>'
-                 % (x, y, size, fill, anchor, weight, "".join(parts)))
+    def __init__(self, width, height):
+        from matplotlib.font_manager import FontProperties
+        from matplotlib.textpath import TextToPath
+        self.w, self.h, self.out = width, height, []
+        self._measure, self._props = TextToPath().get_text_width_height_descent, {}
+        self._fp = lambda size, style: self._props.setdefault(
+            (size, style), FontProperties(family="DejaVu Serif", style=style, size=size))
+        self.add('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" '
+                 'font-family="%s"><defs><marker id="a" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="12" '
+                 'markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" '
+                 'fill="#000"/></marker></defs><rect width="100%%" height="100%%" fill="#fff"/>'
+                 % (width, height, width, height, self.FONT))
+
+    def add(self, s):
+        self.out.append(s)
+
+    # -- text
+    def width(self, s, size, style="italic"):
+        w = 0.0
+        for k, part in enumerate(self.SUB.split(s)):          # even: plain, odd: subscript
+            if part:
+                w += self._measure(part, self._fp(size if k % 2 == 0 else round(size * 0.72), style), False)[0]
+        return w
+
+    def text(self, x, y, s, size=20, anchor="start", style="italic", fill="#000", weight="normal", family=None):
+        """Text with baseline at y. `anchor` is start, middle or end."""
+        w = self.width(s, size, style)
+        x0 = x - w / 2 if anchor == "middle" else x - w if anchor == "end" else x
+        drop, parts = round(size * 0.25, 1), []
+        for k, part in enumerate(self.SUB.split(s)):
+            if k % 2:
+                parts.append('<tspan dy="%g" font-size="%d">%s</tspan>' % (drop, round(size * 0.72), escape(part)))
+            else:
+                parts.append('<tspan%s>%s</tspan>' % (' dy="%g"' % -drop if k else "", escape(part)))
+        self.add('<text x="%g" y="%g" font-size="%d" font-style="%s" font-weight="%s" fill="%s"%s>%s</text>'
+                 % (x0, y, size, style, weight, fill, ' font-family="%s"' % family if family else "", "".join(parts)))
+        return w
+
+    def expr(self, cx, cy, items, size=22):
+        """Items laid out left to right, centred on (cx, cy): strings and ("frac", num, den)."""
+        ws = [max(self.width(i[1], size), self.width(i[2], size)) + 10 if isinstance(i, tuple)
+              else self.width(i, size) for i in items]
+        x = cx - sum(ws) / 2
+        for item, w in zip(items, ws):
+            if isinstance(item, tuple):
+                self.line([(x + 2, cy), (x + w - 2, cy)], width=1.6, arrow=False)
+                self.text(x + w / 2, cy - 9, item[1], size, "middle")
+                self.text(x + w / 2, cy + size * 1.0, item[2], size, "middle")
+            else:
+                self.text(x, cy + size * 0.33, item, size)
+            x += w
+
+    # -- shapes
+    def block(self, cx, cy, w, h, items, size=22):
+        self.add('<rect x="%g" y="%g" width="%g" height="%g" fill="#fff" stroke="#000" stroke-width="2"/>'
+                 % (cx - w / 2, cy - h / 2, w, h))
+        self.expr(cx, cy, items, size)
+
+    def line(self, pts, width=2.2, arrow=True):
+        self.add('<polyline points="%s" fill="none" stroke="#000" stroke-width="%g"%s/>'
+                 % (" ".join("%g,%g" % p for p in pts), width, ' marker-end="url(#a)"' if arrow else ""))
+
+    def dot(self, x, y):
+        self.add('<circle cx="%g" cy="%g" r="4.5" fill="#000"/>' % (x, y))
+
+    def sum(self, cx, cy, **signs):
+        """Circle with a cross. signs: left, top, bottom, right, each "+" or "−", drawn inside the circle."""
+        r = self.SR
+        d = r * 0.707
+        self.add('<circle cx="%g" cy="%g" r="%d" fill="#fff" stroke="#000" stroke-width="2"/>' % (cx, cy, r))
+        self.add('<path d="M%g,%g L%g,%g M%g,%g L%g,%g" stroke="#000" stroke-width="1.6"/>'
+                 % (cx - d, cy - d, cx + d, cy + d, cx - d, cy + d, cx + d, cy - d))
+        at = dict(left=(cx - 14, cy + 5.5), right=(cx + 14, cy + 5.5), top=(cx, cy - 7), bottom=(cx, cy + 18.5))
+        for where, sign in signs.items():
+            x, y = at[where]
+            self.add('<rect x="%g" y="%g" width="12" height="12" fill="#fff"/>' % (x - 6, y - 11))
+            self.text(x, y, sign, 17, "middle", "normal", weight="bold")
+
+    def save(self, rel):
+        self.add("</svg>")
+        dest = ROOT / rel
+        dest.write_text("\n".join(self.out))
+        return dest
 
 
 def diagram():
-    d = SubDiagram(1760, 720, "Roll and pitch loop",
-                "One axis, linear model. Names in [ ] are source variables.")
-    Y = 280
-    # reference and angle error
-    d.text(24, Y - 38, "R(s)", 20, anchor="start", weight="bold")
-    d.text(24, Y - 16, "[angle_sp]", 15, YEL, anchor="start")
-    d.line([(24, Y), (110, Y)])
-    d.node(130, Y)
-    d.text(98, Y + 26, "+", 20)
-    d.text(152, Y + 40, "−", 22)
-    d.line([(150, Y), (215, Y)])
-    d.dot(180, Y, CYAN)
-    d.box(215, Y - 40, 120, 80, "Angle", ["P = %g" % AP])
-    # feedforward
-    d.line([(180, Y), (180, 130), (330, 130)], CYAN, width=3.2, arrow=False)
-    d.box(330, 100, 270, 60, "Feedforward", ["%g · s/(1 + s/(2π·%g))" % (FF, FF_HZ)], stroke=CYAN)
-    d.line([(600, 130), (680, 130), (680, Y - 20)], CYAN, width=3.2)
-    # rate setpoint sum
-    d.line([(335, Y), (660, Y)])
-    d.node(680, Y)
-    d.text(656, Y - 26, "+", 20)
-    d.text(704, Y - 26, "+", 20, CYAN)
-    d.text(702, Y + 42, "−", 22)
-    d.line([(700, Y), (760, Y)])
-    d.text(730, Y - 12, "E(s)", 17, YEL)
-    # PI and D
-    d.box(760, Y - 40, 190, 80, "Rate PI", ["%g + %g/s" % (KP, KI)])
-    d.line([(950, Y), (1010, Y)])
-    d.node(1030, Y)
-    d.text(1008, Y - 26, "+", 20)
-    d.text(1054, Y + 40, "−", 22)
-    d.line([(1050, Y), (1110, Y)])
-    d.node(1130, Y)
-    d.text(1108, Y - 26, "+", 20)
-    d.text(1152, Y - 30, "+", 20)
-    d.text(1130, Y - 118, "D(s) load disturbance", 16, YEL)
-    d.line([(1130, Y - 100), (1130, Y - 20)])
-    d.line([(1150, Y), (1200, Y)])
-    d.text(1175, Y - 12, "U(s)", 17, YEL)
-    # plant
-    d.box(1200, Y - 45, 250, 90, "Plant G_{p}(s)", ["%g · e^(−s·%g) / s" % (KU, ta.TD)])
-    d.line([(1450, Y), (1520, Y)])
-    d.dot(1490, Y)
-    d.box(1520, Y - 30, 70, 60, "1/s", [])
-    d.line([(1590, Y), (1690, Y)])
-    d.text(1655, Y - 38, "Y(s)", 20, weight="bold")
-    d.text(1655, Y - 16, "[angle]", 15, YEL)
-    # rate feedback: take-off after the plant, noise sum, filter, back to the rate-setpoint sum
-    d.line([(1490, Y), (1490, 480), (1350, 480)])
-    d.text(1500, 455, "ω(s) [rate]", 15, YEL, anchor="start")
-    d.node(1330, 480)
-    d.text(1312, 452, "+", 18)
-    d.text(1364, 470, "+", 18)
-    d.text(1330, 412, "N(s) [gyro noise]", 15, YEL)
-    d.line([(1330, 420), (1330, 460)], width=1.8)
-    d.line([(1310, 480), (1270, 480)])
-    d.box(1070, 440, 200, 80, "H_{ω}(s)", ["notch bank ×", "low-pass %g Hz" % GYRO_HZ])
-    d.line([(1070, 480), (680, 480), (680, Y + 20)])
-    for i, line in enumerate(["Note: the gyro notch bank is shared by two paths.",
-                              "Rate loop: notch bank × low-pass %g Hz = H_{ω}(s)." % GYRO_HZ,
-                              "Angle: the attitude estimate integrates the notched",
-                              "gyro (H_{θ}(s) = notch bank, no low-pass) and adds an",
-                              "accelerometer correction that is not modelled."]):
-        d.text(1070, 548 + 20 * i, line, 15, GREY, anchor="start", weight="bold" if i == 0 else "normal")
-    # D term: from the filtered rate, through D, to the torque sum (subtracts)
-    d.dot(720, 480)
-    d.line([(720, 480), (720, 575), (740, 575)])
-    d.box(740, 535, 270, 80, "D", ["%g · s/(1 + s/(2π·%g))" % (KD, DTERM_HZ), "on the measured rate"])
-    d.line([(1010, 575), (1030, 575), (1030, Y + 20)])
-    # angle feedback: the attitude estimate integrates the notched rate
-    d.dot(1620, Y)
-    d.line([(1620, Y), (1620, 650), (130, 650), (130, Y + 20)])
-    d.text(1610, 676, "angle estimate, H_{θ}(s): see note", 15, YEL, anchor="end")
-    d.text(40, 706, "G_{p}: motor differential to body rate. Includes the mixer, ESCs, motors, propellers, frame inertia and the delay.",
-           15, GREY, anchor="start")
+    Y, ROW, BACK = 250, 450, 640
+    R = BookDiagram.SR
+    d = BookDiagram(1700, 1010)
+    d.text(40, 45, "Roll and pitch loop", 28, style="normal", weight="bold")
+
+    # reference, angle error, angle P
+    d.text(40, Y - 14, "R(s)", 22)
+    d.line([(40, Y), (130 - R, Y)])
+    d.sum(130, Y, left="+", bottom="−")
+    d.line([(130 + R, Y), (220, Y)])
+    d.dot(190, Y)
+    d.block(270, Y, 100, 56, ["A_{p}"])
+    d.line([(320, Y), (680 - R, Y)])
+
+    # stick feedforward
+    d.line([(190, Y), (190, Y - 120), (350, Y - 120)])
+    d.block(450, Y - 120, 200, 70, [("frac", "K_{ff} s", "1 + s/ω_{ff}")])
+    d.line([(550, Y - 120), (680, Y - 120), (680, Y - R)])
+
+    # rate loop
+    d.sum(680, Y, left="+", top="+", bottom="−")
+    d.line([(680 + R, Y), (780, Y)])
+    d.text(740, Y - 14, "E(s)", 20, "middle")
+    d.block(875, Y, 190, 70, ["K_{p} + ", ("frac", "K_{i}", "s")])
+    d.line([(970, Y), (1030 - R, Y)])
+    d.sum(1030, Y, left="+", bottom="−")
+    d.line([(1030 + R, Y), (1130 - R, Y)])
+    d.sum(1130, Y, left="+", top="+")
+    d.text(1130, Y - 116, "D(s)", 22, "middle")
+    d.line([(1130, Y - 98), (1130, Y - R)])
+    d.line([(1130 + R, Y), (1220, Y)])
+    d.text(1185, Y - 14, "U(s)", 20, "middle")
+
+    # plant, integrator to the angle
+    d.block(1270, Y, 100, 70, ["G_{p}(s)"])
+    d.line([(1320, Y), (1440, Y)])
+    d.dot(1400, Y)
+    d.text(1412, 360, "ω(s)", 20)
+    d.block(1475, Y, 70, 70, [("frac", "1", "s")])
+    d.line([(1510, Y), (1660, Y)])
+    d.dot(1560, Y)
+    d.text(1625, Y - 14, "Y(s)", 22, "middle")
+
+    # rate feedback: noise sum, H_ω, back to the rate-error sum; hop over the D branch at x = 1030
+    d.line([(1400, Y), (1400, ROW), (1330 + R, ROW)])
+    d.sum(1330, ROW, right="+", top="+")
+    d.text(1330, ROW - 74, "N(s)", 20, "middle")
+    d.line([(1330, ROW - 58), (1330, ROW - R)])
+    d.line([(1330 - R, ROW), (1250, ROW)])
+    d.block(1175, ROW, 150, 64, ["H_{ω}(s)"])
+    d.add('<path d="M1100,%d H1040 a10,10 0 0 0 -20,0 H680 V%d" fill="none" stroke="#000" stroke-width="2.2" '
+          'marker-end="url(#a)"/>' % (ROW, Y + R))
+
+    # D term: from the filtered rate, through D, to the torque sum
+    d.dot(720, ROW)
+    d.line([(720, ROW), (720, 540), (760, 540)])
+    d.block(875, 540, 230, 80, [("frac", "K_{d} s", "1 + s/ω_{d}")])
+    d.line([(990, 540), (1030, 540), (1030, Y + R)])
+
+    # angle feedback through H_θ
+    d.line([(1560, Y), (1560, BACK), (970, BACK)])
+    d.block(900, BACK, 140, 56, ["H_{θ}(s)"])
+    d.line([(830, BACK), (130, BACK), (130, Y + R)])
+
+    # parameters, from the source
+    top = 740
+    d.text(40, top, "Parameters", 22, style="normal", weight="bold")
+    sans = "DejaVu Sans, Arial, sans-serif"
+    lines = [
+        ("A_{p} = %g rad/s per rad" % AP, "angle_p"),
+        ("K_{p} = %g" % KP, "kp"),
+        ("K_{i} = %g" % KI, "ki"),
+        ("K_{d} = %g" % KD, "kd"),
+        ("K_{ff} = %g" % FF, "FF_ANGLE_GAIN"),
+        ("ω_{ff} = 2π · %g rad/s" % FF_HZ, "FF_ANGLE_LPF_HZ"),
+        ("ω_{d} = 2π · %g rad/s" % DTERM_HZ, "DTERM_LPF_HZ"),
+    ]
+    for i, (expr, name) in enumerate(lines):
+        y = top + 36 + 32 * i
+        w = d.text(60, y, expr, 20)
+        d.text(60 + w + 14, y, "[%s]" % name, 15, style="normal", fill="#666", family=sans)
+    x2 = 760
+    plant = [
+        ("G_{p}(s) = K e^(−s T_{d}) / s", "(includes the mixer, ESCs, motors, propellers, frame inertia and the delay)"),
+        ("K = %g rad/s² per unit of U(s)" % KU, "[tune_attitude.K = %g rad/s² per µs]" % ta.K),
+        ("T_{d} = %g s" % ta.TD, "[tune_attitude.TD]"),
+        ("H_{ω}(s) = notch bank × low-pass %g Hz, 2nd order" % GYRO_HZ, "[GYRO_LPF_HZ]"),
+        ("H_{θ}(s) = notch bank", "(the attitude estimate integrates the notched gyro; its accelerometer correction is not modelled)"),
+    ]
+    y = top + 36
+    for i, (expr, note) in enumerate(plant):
+        w = d.text(x2, y, expr, 20)
+        if len(note) > 60:
+            d.text(x2 + 20, y + 22, note, 15, style="normal", fill="#666", family=sans)
+            y += 22
+        else:
+            d.text(x2 + w + 14, y, note, 15, style="normal", fill="#666", family=sans)
+        y += 32
     return d.save("docs/loops/roll_pitch_blocks.svg")
 
 
