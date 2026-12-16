@@ -28,6 +28,11 @@ def g(v):
     return "%g" % v
 
 
+def kv(name, value, unit=""):
+    """A label as the source has it: `NAME = value unit`."""
+    return "%s = %s%s" % (name, g(value), unit)
+
+
 class Diagram:
     def __init__(self, width, height, title, subtitle):
         self.w, self.h = width, height
