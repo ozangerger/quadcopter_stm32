@@ -140,8 +140,9 @@ every flight, which confirms the controller side of the model.
 Not identified, and what would identify it:
 
 - The delay, and its split into lag and dead time. A yaw rate step or a
-  chirp on the rig, or a flight with a yaw chirp, with the 1 kHz log; the 250
-  Hz SD log is too coarse above 10 Hz.
+  chirp on the rig, or a flight with a yaw chirp, with the injected signal
+  logged; the 250 Hz SD log is enough up to about 25 Hz (see
+  [the roll and pitch plan](../identification/roll_pitch_experiment_plan.md)).
 - K as a function of collective and battery voltage (as for roll).
 - The disturbance and noise spectra (§10).
 
@@ -351,7 +352,7 @@ and 57.csv`.
 
 - **Assumed:** the delay is 48 ms, the roll value. Breaks when: the real delay
   is longer; the margins in §8 fall (the ±30 % spread covers 34 to 62 ms).
-  Check on the hardware: a yaw chirp on the rig with the 1 kHz log.
+  Check on the hardware: a yaw chirp, with the injected signal logged.
 - **Assumed:** gain and delay each within ±30 % of the model. The fit of K
   itself moves by 25 % over the assumed delays (§4).
 - **Assumed:** the damping c is a constant. Breaks when: the drag is not

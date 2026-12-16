@@ -88,10 +88,10 @@ excitation than the loop to be that close to instability. It is not settled.
 ## 5. Priorities
 
 1. **Pitch delay and gain** (largest effect, weakest evidence). The existing logs
-   cannot settle it: pitch needs more excitation, and a higher logging rate than 250 Hz
-   would resolve the delay.
-2. **Roll delay.** Identified at 48 to 56 ms; narrow it with the same experiment, at
-   1 kHz, and confirm it is the same on both axes.
+   cannot settle it: pitch needs more excitation. The 250 Hz log is enough for a
+   frequency-domain fit up to about 30 Hz, and the 1 kHz IMU samples are already in `logs/imu/`.
+2. **Roll delay.** Identified at 48 to 56 ms; narrow it with the same experiment and
+   confirm it is the same on both axes.
 3. **Lag against delay.** Matters for the upward gain margin (9 dB to 21 dB) and for
    the delay predictor.
 4. **K against the operating point.** The flown range is narrow; do it once the
@@ -102,7 +102,7 @@ excitation than the loop to be that close to instability. It is not settled.
 ## 6. Next step
 
 An experiment plan for the pitch (and roll) axis: injected chirp after the rate PID,
-0.3 to 25 Hz, in hover, on the rig first, with a 1 kHz record, estimation and
-validation runs on different batteries. It needs a firmware change (injection and
-the rate of the log) that has to be proposed and approved before anything is
-flashed.
+0.3 to 25 Hz, in hover, with estimation and validation runs on different batteries:
+[roll_pitch_experiment_plan.md](roll_pitch_experiment_plan.md). It needs a firmware
+change (the injection and a record of it) that has to be proposed and approved
+before anything is flashed.
