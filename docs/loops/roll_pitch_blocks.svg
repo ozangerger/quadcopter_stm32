@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1010" viewBox="0 0 1700 1010" font-family="DejaVu Serif, Times New Roman, serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs><rect width="100%" height="100%" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1240" viewBox="0 0 1700 1240" font-family="DejaVu Serif, Times New Roman, serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs><rect width="100%" height="100%" fill="#fff"/>
 <text x="40" y="45" font-size="28" font-style="normal" font-weight="bold" fill="#000"><tspan>Roll and pitch loop</tspan></text>
 <text x="40" y="236" font-size="22" font-style="italic" font-weight="normal" fill="#000"><tspan>R(s)</tspan></text>
 <polyline points="40,250 104,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
@@ -113,4 +113,13 @@
 <text x="1267.78" y="894" font-size="15" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>[GYRO_LPF_HZ]</tspan></text>
 <text x="760" y="926" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>H</tspan><tspan dy="5" font-size="14">θ</tspan><tspan dy="-5">(s) = notch bank</tspan></text>
 <text x="780" y="948" font-size="15" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>(the attitude estimate integrates the notched gyro; its accelerometer correction is not modelled)</tspan></text>
+<text x="40" y="1040" font-size="22" font-style="normal" font-weight="bold" fill="#000"><tspan>Left out of this diagram: input shaping and limits (§6)</tspan></text>
+<text x="60" y="1076" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>R(s) = stick × 30 °, after a dead band of ±8 µs</tspan></text>
+<text x="523.54" y="1076" font-size="15" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>[MAX_ANGLE, DEADBAND_US]</tspan></text>
+<text x="60" y="1108" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Rate setpoint (angle P + feedforward) limited to ±150 °/s</tspan></text>
+<text x="630.335" y="1108" font-size="15" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>[MAX_RP_RATE]</tspan></text>
+<text x="60" y="1140" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Integrator limited to ±0.05, held while a motor it feeds is saturated</tspan></text>
+<text x="726.35" y="1140" font-size="15" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>[I_LIMIT, motor_sat]</tspan></text>
+<text x="60" y="1172" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Motor commands limited to 0.15 … 0.70</tspan></text>
+<text x="462.847" y="1172" font-size="15" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>[CTRL_IDLE, CTRL_MOTOR_MAX]</tspan></text>
 </svg>

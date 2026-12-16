@@ -11,9 +11,9 @@ the roll and pitch loops ([attitude_loops.svg](attitude_loops.svg)), the yaw
 heading hold ([heading_hold.svg](heading_hold.svg)), height help from the
 vertical acceleration and climb rate ([height_help.svg](height_help.svg)) and
 the altitude hold, which is disabled in this build
-([altitude_hold.svg](altitude_hold.svg)). The roll and pitch loop has a full
-loop page with plant model, margins and step response:
-[loops/roll_pitch.md](loops/roll_pitch.md).
+([altitude_hold.svg](altitude_hold.svg)). The roll and pitch loop and the yaw loop
+have full loop pages with plant model, margins and step response:
+[loops/roll_pitch.md](loops/roll_pitch.md) and [loops/yaw.md](loops/yaw.md).
 
 ## Frame layout: X
 

@@ -18,33 +18,24 @@ from pathlib import Path
 
 import numpy as np
 from scipy.signal import sosfreqz
-from xml.sax.saxutils import escape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tune_attitude as ta
 from svgdiagram import ROOT, read
+import loopkit as lk
+from loopkit import SPREAD, FS, W, BookDiagram, fmt_db, margins, render
 
 PAGE = ROOT / "docs" / "loops" / "roll_pitch.md"
-SPREAD = 0.30                      # gain and delay off by this much, each way
 ctrl, main_c, control_md = read("src/controller.c"), read("src/main.c"), read("docs/control.md")
 
 
 # ---- the source ------------------------------------------------------------------------------
 def define(name, text=ctrl):
-    m = re.search(r"#define\s+%s\s+\(?\s*(-?[\d.]+)f?\b" % name, text)
-    if not m:
-        raise SystemExit("not found in source: " + name)
-    return float(m.group(1))
+    return lk.define(name, text)
 
 
 def gain_block(name):
-    body = re.search(r"%s\s*=\s*\{(.*?)\n\};" % name, ctrl, re.S).group(1)
-
-    def triple(field):
-        t = re.search(r"\.%s\s*=\s*\{([^}]*)\}" % field, body).group(1)
-        return [float(v.strip().rstrip("f")) for v in t.split(",")]
-
-    return triple("kp"), triple("ki"), triple("kd"), float(re.search(r"\.angle_p\s*=\s*([\d.]+)f", body).group(1))
+    return lk.gain_block(name, ctrl)
 
 
 PREDICTOR_ON = int(define("PREDICTOR_ENABLE", main_c)) == 1
@@ -60,7 +51,6 @@ GYRO_HZ, DTERM_HZ = define("GYRO_LPF_HZ"), define("DTERM_LPF_HZ")
 MAX_ANGLE = float(re.search(r"MAX_ANGLE\s+\(([\d.]+)f", ctrl).group(1))
 MAX_RATE = float(re.search(r"MAX_RP_RATE\s+\(([\d.]+)f", ctrl).group(1))
 DEADBAND = int(define("DEADBAND_US"))
-FS = 1000
 
 # scripts/tune_attitude.py keeps its own copy of these; the page is only right if they agree
 for what, mine, theirs in (("FF_ANGLE_GAIN", FF, ta.FF), ("GYRO_LPF_HZ", GYRO_HZ, 50.0),
@@ -73,7 +63,6 @@ for needle in ("K = %g" % ta.K, "Td = %g ms" % (ta.TD * 1000)):
         raise SystemExit("docs/control.md does not state the model value '%s' used by tune_attitude.py" % needle)
 
 KU = 1000 * ta.K                   # rad/s^2 per unit of rate-loop output (1.0 = 1000 us)
-W = np.logspace(-1, np.log10(1500), 4000)      # rad/s
 S = 1j * W
 HN = sosfreqz(ta.NOTCH, worN=W / (2 * np.pi), fs=FS)[1]
 HL = sosfreqz(ta.LP50, worN=W / (2 * np.pi), fs=FS)[1]
@@ -88,25 +77,6 @@ def loops(k=1.0, td=ta.TD):
     rate = gp * (pi * HN * HL + KD * S * HD * HN * HL)
     full = gp * (pi * (AP * HN / S + HN * HL) + KD * S * HD * HN * HL)
     return full, rate
-
-
-def margins(L, low_slope):
-    """Crossovers, phase margin, gain margins and Ms of one open-loop response.
-
-    `low_slope` is the number of integrators at low frequency, which fixes the phase there
-    (-90 degrees each). The loop is conditionally stable: it has a gain margin downward as well.
-    """
-    mag = np.abs(L)
-    ph = np.unwrap(np.angle(L))
-    ph -= 2 * np.pi * np.round((ph[0] + low_slope * np.pi / 2) / (2 * np.pi))
-    cross = np.flatnonzero(np.diff(np.sign(mag - 1)))
-    pm = [(np.degrees(ph[i]) + 180, W[i] / (2 * np.pi)) for i in cross]
-    half = np.flatnonzero(np.diff(np.sign(ph + np.pi)))      # -180 degrees only, not -540, -900 ... from the delay
-    up = [-20 * np.log10(mag[i]) for i in half if mag[i] < 1]
-    down = [20 * np.log10(mag[i]) for i in half if mag[i] > 1]
-    return dict(cross=pm, up=min(up) if up else np.inf, down=min(down) if down else np.inf,
-                ms=float(np.max(1 / np.abs(1 + L))), ph=ph, cross_at=cross,
-                up_at=[i for i in half if mag[i] < 1], down_at=[i for i in half if mag[i] > 1])
 
 
 def worst_case():
@@ -142,10 +112,6 @@ def step(ff, deg=10.0, t_on=0.2, length=3.0):
 
 
 # ---- generated blocks ---------------------------------------------------------------------------
-def fmt_db(v):
-    return "no limit" if np.isinf(v) else "%.1f dB" % v
-
-
 def over(s):
     return "none (peak %.1f %%)" % s["peak"] if s["over"] == 0 else "%.1f %%" % s["over"]
 
@@ -209,73 +175,16 @@ def build():
 
 
 # ---- figures and diagram ------------------------------------------------------------------------
-def bode(path, title, Lfun, low_slope, ylim_mag, ylim_ph, yticks):
-    """Bode plot of an open loop with its margins marked.
-
-    Phase margin: double arrow between the phase and -180 degrees at each gain crossover. Gain margin:
-    double arrow between the magnitude and 0 dB at each -180 degree crossing, up (gain may rise) or
-    down (gain may fall). The dashed curves have gain and delay each off by SPREAD. The numbers are the
-    ones of the margin table: both come from `margins`.
-    """
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    f = W / (2 * np.pi)
-    fig, (a, b) = plt.subplots(2, 1, figsize=(8, 6.6), sharex=True)
-    for k, td, style, lab in ((1, ta.TD, "k-", "nominal"), (1 - SPREAD, ta.TD * (1 + SPREAD), "C3--", "gain −30 %, delay +30 %"),
-                              (1 + SPREAD, ta.TD * (1 + SPREAD), "C0--", "gain +30 %, delay +30 %")):
-        L = Lfun(k, td)
-        m = margins(L, low_slope)
-        a.semilogx(f, 20 * np.log10(np.abs(L)), style, lw=1.6 if k == 1 else 1.1, label=lab)
-        b.semilogx(f, np.degrees(m["ph"]), style, lw=1.6 if k == 1 else 1.1)
-        if k == 1:
-            nom, mag_db = m, 20 * np.log10(np.abs(L))
-    arrow = dict(arrowstyle="<->", color="C3", lw=1.6, shrinkA=0, shrinkB=0)
-    BOX = dict(fc="white", ec="none", alpha=.85, pad=1.5)
-    for i in nom["cross_at"]:                                  # phase margin, at each gain crossover
-        fc, ph = f[i], np.degrees(nom["ph"][i])
-        for ax in (a, b):
-            ax.axvline(fc, color="grey", ls=":", lw=.9)
-        a.plot([fc], [0], "ko", ms=4)
-        b.annotate("", xy=(fc, ph), xytext=(fc, -180), arrowprops=arrow)
-        b.text(fc * 1.12, (ph - 180) / 2, "PM = %.0f° at %.2f Hz" % (ph + 180, fc), color="C3", va="center", fontsize=9, bbox=BOX)
-    for idx, kind in ((nom["up_at"], "up"), (nom["down_at"], "down")):
-        for i in idx:                                           # gain margin, at each -180 degree crossing
-            fx, db = f[i], mag_db[i]
-            for ax in (a, b):
-                ax.axvline(fx, color="grey", ls=":", lw=.9)
-            b.plot([fx], [-180], "ko", ms=4)
-            a.annotate("", xy=(fx, db), xytext=(fx, 0), arrowprops=arrow)
-            a.text(fx * 1.12, db / 2, "GM %s %.1f dB at %.2f Hz" % ("↑" if kind == "up" else "↓", abs(db), fx),
-                   color="C3", va="center", fontsize=9, bbox=BOX)
-    a.axhline(0, color="grey", lw=.8)
-    b.axhline(-180, color="grey", lw=.8)
-    a.set_xlim(0.02, 100)
-    a.set_ylim(*ylim_mag)
-    b.set_ylim(*ylim_ph)
-    b.set_yticks(yticks)
-    a.set_ylabel("|L(jω)| [dB]")
-    b.set_ylabel("phase [°]")
-    b.set_xlabel("frequency [Hz]")
-    a.set_title(title)
-    a.legend(loc="upper right")
-    for ax in (a, b):
-        ax.grid(True, which="both", alpha=.3)
-    fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
-
-
 def figures(r):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     out = ROOT / "docs" / "loops"
     out.mkdir(exist_ok=True)
-    bode(out / "roll_pitch_bode.svg", "Roll or pitch: open loop L, angle and rate loop together",
-         lambda k, td: loops(k, td)[0], 3, (-40, 100), (-420, -90), [-360, -270, -180, -90])
-    bode(out / "roll_pitch_bode_rate.svg", "Roll or pitch: inner rate loop alone",
-         lambda k, td: loops(k, td)[1], 2, (-40, 80), (-300, -60), [-270, -180, -90])
+    lk.bode(out / "roll_pitch_bode.svg", "Roll or pitch: open loop L, angle and rate loop together",
+         lambda k, td: loops(k, td)[0], 3, (-40, 100), (-420, -90), [-360, -270, -180, -90], ta.TD)
+    lk.bode(out / "roll_pitch_bode_rate.svg", "Roll or pitch: inner rate loop alone",
+         lambda k, td: loops(k, td)[1], 2, (-40, 80), (-300, -60), [-270, -180, -90], ta.TD)
     fig, ax = plt.subplots(figsize=(8, 3.8))
     ax.plot(r["s_ff"]["t"], r["s_ff"]["y"] * 10, "k-", label="with feedforward (as flown)")
     ax.plot(r["s_no"]["t"], r["s_no"]["y"] * 10, "C0--", label="feedback only")
@@ -286,109 +195,14 @@ def figures(r):
     ax.legend()
     ax.grid(True, alpha=.3)
     fig.tight_layout()
-    fig.savefig(out / "roll_pitch_step.svg")
+    lk.save_svg(fig, out / "roll_pitch_step.svg")
     plt.close(fig)
-
-
-class BookDiagram:
-    """Block diagram in the style of Ogata's figures: plain black rectangles with the symbolic transfer
-    function inside, summing junctions drawn as a circle with a cross and the signs inside it, signal
-    names in italics. Text takes `_{sub}` subscripts and ("frac", numerator, denominator) items, so
-    `K_{p}` is a K with a small lowered p. Only the `_{...}` form counts, so `angle_sp` stays as it is.
-    """
-    FONT = "DejaVu Serif, Times New Roman, serif"
-    SUB = re.compile(r"_\{([^}]*)\}")
-    SR = 26                      # radius of a summing junction
-
-    def __init__(self, width, height):
-        from matplotlib.font_manager import FontProperties
-        from matplotlib.textpath import TextToPath
-        self.w, self.h, self.out = width, height, []
-        self._measure, self._props = TextToPath().get_text_width_height_descent, {}
-        self._fp = lambda size, style: self._props.setdefault(
-            (size, style), FontProperties(family="DejaVu Serif", style=style, size=size))
-        self.add('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" '
-                 'font-family="%s"><defs><marker id="a" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="12" '
-                 'markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" '
-                 'fill="#000"/></marker></defs><rect width="100%%" height="100%%" fill="#fff"/>'
-                 % (width, height, width, height, self.FONT))
-
-    def add(self, s):
-        self.out.append(s)
-
-    # -- text
-    def width(self, s, size, style="italic"):
-        w = 0.0
-        for k, part in enumerate(self.SUB.split(s)):          # even: plain, odd: subscript
-            if part:
-                w += self._measure(part, self._fp(size if k % 2 == 0 else round(size * 0.72), style), False)[0]
-        return w
-
-    def text(self, x, y, s, size=20, anchor="start", style="italic", fill="#000", weight="normal", family=None):
-        """Text with baseline at y. `anchor` is start, middle or end."""
-        w = self.width(s, size, style)
-        x0 = x - w / 2 if anchor == "middle" else x - w if anchor == "end" else x
-        drop, parts = round(size * 0.25, 1), []
-        for k, part in enumerate(self.SUB.split(s)):
-            if k % 2:
-                parts.append('<tspan dy="%g" font-size="%d">%s</tspan>' % (drop, round(size * 0.72), escape(part)))
-            else:
-                parts.append('<tspan%s>%s</tspan>' % (' dy="%g"' % -drop if k else "", escape(part)))
-        self.add('<text x="%g" y="%g" font-size="%d" font-style="%s" font-weight="%s" fill="%s"%s>%s</text>'
-                 % (x0, y, size, style, weight, fill, ' font-family="%s"' % family if family else "", "".join(parts)))
-        return w
-
-    def expr(self, cx, cy, items, size=22):
-        """Items laid out left to right, centred on (cx, cy): strings and ("frac", num, den)."""
-        ws = [max(self.width(i[1], size), self.width(i[2], size)) + 10 if isinstance(i, tuple)
-              else self.width(i, size) for i in items]
-        x = cx - sum(ws) / 2
-        for item, w in zip(items, ws):
-            if isinstance(item, tuple):
-                self.line([(x + 2, cy), (x + w - 2, cy)], width=1.6, arrow=False)
-                self.text(x + w / 2, cy - 9, item[1], size, "middle")
-                self.text(x + w / 2, cy + size * 1.0, item[2], size, "middle")
-            else:
-                self.text(x, cy + size * 0.33, item, size)
-            x += w
-
-    # -- shapes
-    def block(self, cx, cy, w, h, items, size=22):
-        self.add('<rect x="%g" y="%g" width="%g" height="%g" fill="#fff" stroke="#000" stroke-width="2"/>'
-                 % (cx - w / 2, cy - h / 2, w, h))
-        self.expr(cx, cy, items, size)
-
-    def line(self, pts, width=2.2, arrow=True):
-        self.add('<polyline points="%s" fill="none" stroke="#000" stroke-width="%g"%s/>'
-                 % (" ".join("%g,%g" % p for p in pts), width, ' marker-end="url(#a)"' if arrow else ""))
-
-    def dot(self, x, y):
-        self.add('<circle cx="%g" cy="%g" r="4.5" fill="#000"/>' % (x, y))
-
-    def sum(self, cx, cy, **signs):
-        """Circle with a cross. signs: left, top, bottom, right, each "+" or "−", drawn inside the circle."""
-        r = self.SR
-        d = r * 0.707
-        self.add('<circle cx="%g" cy="%g" r="%d" fill="#fff" stroke="#000" stroke-width="2"/>' % (cx, cy, r))
-        self.add('<path d="M%g,%g L%g,%g M%g,%g L%g,%g" stroke="#000" stroke-width="1.6"/>'
-                 % (cx - d, cy - d, cx + d, cy + d, cx - d, cy + d, cx + d, cy - d))
-        at = dict(left=(cx - 14, cy + 5.5), right=(cx + 14, cy + 5.5), top=(cx, cy - 7), bottom=(cx, cy + 18.5))
-        for where, sign in signs.items():
-            x, y = at[where]
-            self.add('<rect x="%g" y="%g" width="12" height="12" fill="#fff"/>' % (x - 6, y - 11))
-            self.text(x, y, sign, 17, "middle", "normal", weight="bold")
-
-    def save(self, rel):
-        self.add("</svg>")
-        dest = ROOT / rel
-        dest.write_text("\n".join(self.out))
-        return dest
 
 
 def diagram():
     Y, ROW, BACK = 250, 450, 640
     R = BookDiagram.SR
-    d = BookDiagram(1700, 1010)
+    d = BookDiagram(1700, 1240)
     d.text(40, 45, "Roll and pitch loop", 28, style="normal", weight="bold")
 
     # reference, angle error, angle P
@@ -484,20 +298,26 @@ def diagram():
         else:
             d.text(x2 + w + 14, y, note, 15, style="normal", fill="#666", family=sans)
         y += 32
+
+    # what the diagram leaves out
+    top2 = 1040
+    d.text(40, top2, "Left out of this diagram: input shaping and limits (§6)", 22, style="normal", weight="bold")
+    left = [
+        ("R(s) = stick × %g °, after a dead band of ±%d µs" % (MAX_ANGLE, DEADBAND), "MAX_ANGLE, DEADBAND_US"),
+        ("Rate setpoint (angle P + feedforward) limited to ±%g °/s" % MAX_RATE, "MAX_RP_RATE"),
+    ]
+    right = [
+        ("Integrator limited to ±%g, held while a motor it feeds is saturated" % I_LIM, "I_LIMIT, motor_sat"),
+        ("Motor commands limited to 0.15 … 0.70", "CTRL_IDLE, CTRL_MOTOR_MAX"),
+    ]
+    for i, (text, name) in enumerate(left + right):
+        y = top2 + 36 + 32 * i
+        w = d.text(60, y, text, 19, style="normal")
+        d.text(60 + w + 14, y, "[%s]" % name, 15, style="normal", fill="#666", family=sans)
     return d.save("docs/loops/roll_pitch_blocks.svg")
 
 
 # ---- the page -----------------------------------------------------------------------------------
-GEN = re.compile(r"(<!-- gen:(\w+) -->)\n(.*?)\n?(<!-- /gen -->)", re.S)
-
-
-def render(text, blocks):
-    missing = [n for n in blocks if "<!-- gen:%s -->" % n not in text]
-    if missing:
-        raise SystemExit("page has no block for: " + ", ".join(missing))
-    return GEN.sub(lambda m: m.group(1) + "\n" + blocks[m.group(2)] + "\n" + m.group(4) if m.group(2) in blocks else m.group(0), text)
-
-
 if __name__ == "__main__":
     blocks, res = build()
     page = PAGE.read_text()
