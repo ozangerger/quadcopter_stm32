@@ -172,6 +172,68 @@ of more than 100 Pa (about 8 m; flight noise reaches 3 m):
 The registers should read PRS_CFG `53`, TMP_CFG `20` or `a0`, MEAS_CFG `x7` (top bits are the
 ready flags) and CFG_REG `00`. PC test: `tests/baroguard/run.sh`.
 
+## Replaying a log in 3D (Rerun)
+
+```sh
+pip install rerun-sdk                        # once; written with 0.46.1
+scripts/log2rerun.py logs/flight_52.csv      # without a file: the newest flight
+rerun logs/plot/flight_52.rrd
+```
+
+The drone takes the logged roll, pitch and yaw at a cleaned-up barometer height (`replay_cm` in the height plot, next to the raw `alt_cm`), the thin green outline is
+the roll and pitch setpoint, and the arrows are the motor commands (front red, rear blue). The plots
+share its time line. The log has no horizontal position, so the drone stays above one spot; the
+height is as rough as the barometer and the yaw drifts.
+
+For the 3D drone the height is averaged over 1 s, held at zero until take-off (guessed from the
+throttle) and after the motors stop, and the drift between the two is taken out. It is for viewing:
+use `alt_cm` for any analysis.
+
+## Video of a flight
+
+```sh
+uv run scripts/log2video.py logs/flight_41.csv                                   # no footage
+uv run scripts/log2video.py logs/flight_55.csv --video clip.mp4 --motors-at 7.3  # with footage
+```
+
+A 16:9 video in real time: your footage beside the 3D attitude, the last 8 s of roll and pitch control command
+against actual, both sticks and the modes.
+`--motors-at` is the time in the footage at which the motors start. `--from` and `--to` (seconds since
+arming) cut a part. `uv` installs what the script needs.
+
+**The path without footage is an estimate, not a measurement** (the logs hold no position). Tilt
+gives a horizontal acceleration, the drag is 0.2 1/s (from the horizontal accelerometer readings of
+flights 33 to 54: 0.07 to 0.30), and the average tilt and drift slower
+than 20 s are removed. It can show back-and-forth movements of a few seconds, not where the drone
+ended up. On flight 42 it gives about the +-2 m the pilot remembered.
+
+For footage: phone on a fixed stand behind the drone, landscape, 1080p, sound on, one take from
+before arming to after disarming.
+
+Alt hold and height help come from the logged `alt_hold` state; the delay predictor is shown only for
+flight 44, the one flight where its switch is known from the log.
+
+## Measuring the path with two cameras
+
+`scripts/triangulate.py` checks the estimated path above against a measurement. With two fixed
+cameras filming the same flight (synchronised as for `log2video.py`) it finds the drone in each frame,
+works out where the cameras stand from those sightings, and takes the scale and the vertical from the
+lens heights above the floor (`--height1`, `--height2`) and the drone's resting place at the start.
+Focal lengths are in pixels for a picture 960 px wide (`--focal1`, `--focal2`), taken from the lens.
+
+    uv run scripts/triangulate.py logs/flight_55.csv --video1 IMG_2744.MOV --motors-at1 70.19 \
+        --video2 dji.mp4 --motors-at2 68.44 --from 3 --to 83
+
+Settings used: iPhone ultra-wide (focal 400) and DJI Osmo Pocket 3 (560), lenses 0.657 and 0.655 m up.
+The estimate, turned and shifted by one fitted angle and offset, against the cameras (rms error, and how much
+the path itself moves): flight 55 0.27 m (0.61 m), flight 56 0.27 m (0.52 m), flight 57 0.29 m (0.34 m, a
+hover with yaw turns, so there is little to follow). Other plausible focal lengths change the error by
+0.05 m or less. The cameras' distance apart is not pinned down by the drone alone (1.3 to 2.3 m depending
+on the focal lengths on flight 55), so treat absolute positions as good to about +-20%. The drone can only
+be measured where both cameras see it, below about 1.2 m. Near the edge of the picture the simple lens
+model is a few pixels off; the resting place at the start is therefore taken from all sightings in its
+window, not only those that fit.
+
 ## Replaying a log (PlotJuggler)
 
 ```sh

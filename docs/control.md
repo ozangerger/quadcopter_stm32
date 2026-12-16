@@ -2,8 +2,16 @@
 
 Decisions for frame layout, mixing, estimation and the control loops. Hardware
 and pins are in [hardware.md](hardware.md), calibration in
-[calibration.md](calibration.md). Block diagram with all signals and units:
-[controller_block_diagram.svg](controller_block_diagram.svg).
+[calibration.md](calibration.md). Block diagrams, drawn from the source by
+[`gen_system_diagram.py`](../scripts/gen_system_diagram.py),
+[`gen_attitude_diagram.py`](../scripts/gen_attitude_diagram.py) and
+[`gen_detail_diagrams.py`](../scripts/gen_detail_diagrams.py): the whole
+controller in [system_loop.svg](system_loop.svg), with the parts in detail:
+the roll and pitch loops ([attitude_loops.svg](attitude_loops.svg)), the yaw
+heading hold ([heading_hold.svg](heading_hold.svg)), height help from the
+vertical acceleration and climb rate ([height_help.svg](height_help.svg)) and
+the altitude hold, which is disabled in this build
+([altitude_hold.svg](altitude_hold.svg)).
 
 ## Frame layout: X
 

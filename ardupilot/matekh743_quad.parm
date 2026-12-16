@@ -1,0 +1,125 @@
+# Starter parameters, ArduCopter on Matek H743-SLIM V3 (MatekH743 target).
+# Parameter names checked against a 4.7.3 dump of the board (2026-12-15), values
+# are still untested. See docs/arducopter_port.md.
+
+# Frame: Quad X
+FRAME_CLASS 1
+FRAME_TYPE 1
+
+# Outputs: S1 front-right, S2 rear-right, S3 rear-left, S4 front-left
+# -> ArduPilot motors 1, 4, 2, 3 (motor 1 FR, 2 RL, 3 FL, 4 RR)
+SERVO1_FUNCTION 33
+SERVO2_FUNCTION 36
+SERVO3_FUNCTION 34
+SERVO4_FUNCTION 35
+
+# SimonK ESCs, plain PWM, range learned as 1000-2000 us
+MOT_PWM_TYPE 0
+MOT_PWM_MIN 1000
+MOT_PWM_MAX 2000
+# 400 Hz frame (default is 490)
+RC_SPEED 400
+# MOT_SPIN_ARM / MOT_SPIN_MIN: find on the bench (SimonK start threshold).
+
+# Battery: 3S, voltage only (no current sensor), divider measured 10.91
+BATT_MONITOR 3
+BATT_VOLT_MULT 10.91
+MOT_BAT_VOLT_MAX 12.6
+MOT_BAT_VOLT_MIN 9.9
+
+# Receiver: iBUS on USART6 = SERIAL7 on this board (order OTG1 UART7 USART1
+# USART2 USART3 UART8 UART4 USART6). Its default protocol is -1, which is why
+# the first pre-arm check said "RC not found".
+SERIAL7_PROTOCOL 23
+# Right stick up reads 2000 us here, ArduPilot wants forward = low
+RC2_REVERSED 1
+# Sticks measured 1000-2000 us (default calibration is 1100-1900)
+RC1_MIN 1000
+RC1_MAX 2000
+RC1_TRIM 1500
+RC2_MIN 1000
+RC2_MAX 2000
+RC2_TRIM 1500
+RC3_MIN 1000
+RC3_MAX 2000
+RC4_MIN 1000
+RC4_MAX 2000
+RC4_TRIM 1500
+
+# Switches: CH5 SwA arm, CH6 SwC 3-position flight mode
+RC5_OPTION 153
+FLTMODE_CH 6
+FLTMODE1 0
+FLTMODE4 2
+FLTMODE6 0
+# Transmitter failsafe puts throttle near 880 us: land, no GPS for RTL
+FS_THR_ENABLE 3
+FS_THR_VALUE 925
+
+# No compass, no GPS
+COMPASS_ENABLE 0
+
+# Board orientation: the measured chip-to-body mapping differs from the hwdef
+# by a 180 deg pitch. 12 = PITCH_180. Tilt test 2026-12-15: ROLL_180 (8) gave
+# the wrong sign on both pitch and roll, so a further yaw 180 is needed.
+AHRS_ORIENTATION 12
+
+# --- Tuning for 10 inch props, 3S (ArduPilot docs: setting-up-for-tuning and
+# initial-tuning-flight, read 2026-12-15). PID gains are left at the defaults:
+# the docs call them usually safe for first hovers; halve all six rate P, I, D
+# if it oscillates. Names are the 4.7 ones (PSC_D_ACC_*, not PSC_ACCZ_*).
+INS_ACCEL_FILTER 10
+INS_GYRO_FILTER 40
+ATC_ACC_P_MAX 1100
+ATC_ACC_R_MAX 1100
+ATC_ACC_Y_MAX 200
+# rate filters = INS_GYRO_FILTER / 2, yaw error filter 2
+ATC_RAT_RLL_FLTD 20
+ATC_RAT_RLL_FLTT 20
+ATC_RAT_PIT_FLTD 20
+ATC_RAT_PIT_FLTT 20
+ATC_RAT_YAW_FLTT 20
+ATC_RAT_YAW_FLTE 2
+MOT_THST_EXPO 0.65
+MOT_SPIN_MAX 0.95
+ATC_THR_MIX_MAN 0.1
+# Hover throttle: docs say 0.25 or lower than expected, then learn in flight.
+# Old firmware hovered at 1450-1540 us, i.e. about 0.45-0.55.
+MOT_THST_HOVER 0.25
+MOT_HOVER_LEARN 2
+# Altitude controller from MOT_THST_HOVER: P = 0.1 x hover, I = 0.2 x hover
+PSC_D_ACC_P 0.025
+PSC_D_ACC_I 0.05
+# Log raw IMU batches for the harmonic notch (hover 30 s with no input, then
+# review the FFT). The notch itself stays off until that log exists.
+INS_LOG_BAT_MASK 1
+
+# Yaw integrator: this frame needs the CCW motor pair 110-150 us above the CW pair
+# to hold yaw. With the default 0.018 the integrator took about 15 s to build it
+# and the heading drifted 4-7 deg at the start of the flight (log 4, 2026-12-15).
+# 0.05 should build it in about 5 s. Lower it if yaw turns twitchy or slow.
+ATC_RAT_YAW_I 0.05
+
+# After log 5 (2026-12-15), two flights.
+# Yaw: the 0.05 integrator halved the start-up heading error (mean 4.8 -> 2.4 deg
+# over 15 s) but the CCW pair still sits 100-170 us above the CW pair. 0.09.
+ATC_RAT_YAW_I 0.09
+# Full yaw stick was 202 deg/s; the old firmware limits yaw to 90 deg/s.
+PILOT_Y_RATE 90
+# Rate-loop logging: ATT/RATE/PID were only 8 Hz, too slow to see oscillation.
+# DIV 1 logs every rate-loop sample; the log files get large.
+FSTRATE_ENABLE 1
+FSTRATE_DIV 1
+# Harmonic notch from the batch FFT in the hover (peaks 82 Hz and its third
+# harmonic 245 Hz; weaker 64 and 206 Hz from the slower front-left motor).
+# Throttle-based, reference = hover thrust. Needs a reboot.
+INS_HNTCH_ENABLE 1
+INS_HNTCH_MODE 1
+INS_HNTCH_FREQ 82
+INS_HNTCH_BW 40
+INS_HNTCH_REF 0.25
+INS_HNTCH_HMNCS 5
+INS_HNTCH_ATT 40
+# Log 6 showed ATT/RATE/PID still at 10 Hz with FSTRATE_ENABLE alone: also set the
+# fast-attitude bit (bit 0) of LOG_BITMASK (default 180222).
+LOG_BITMASK 180223
