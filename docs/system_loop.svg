@@ -1,0 +1,88 @@
+<svg xml:space="preserve" xmlns="http://www.w3.org/2000/svg" width="1700" height="820" viewBox="0 0 1700 820" font-family="DejaVu Sans, Arial, sans-serif"><defs>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#111111"/></marker>
+<marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b6fb3"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#808080"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#946200"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d6362b"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<text x="40" y="45" font-size="28" fill="#111111" text-anchor="start" font-weight="bold">FLIGHT CONTROLLER: SYSTEM LEVEL</text>
+<text x="40" y="75" font-size="18" fill="#808080" text-anchor="start" font-weight="normal">Roll and pitch loops are one box; the parts are drawn in detail in the other diagrams. Numbers are read from the sources by scripts/gen_system_diagram.py.</text>
+<rect x="40" y="250" width="180" height="390" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="130" y="390" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Transmitter</text>
+<text x="130" y="416" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">FS-i6X, iBUS</text>
+<text x="130" y="440" font-size="18" fill="#000" text-anchor="middle" font-weight="normal"></text>
+<text x="130" y="464" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">CH1-4 sticks</text>
+<text x="130" y="488" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">CH5 SwA arm</text>
+<text x="130" y="512" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">CH8 SwD height</text>
+<rect x="320" y="260" width="180" height="100" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="410" y="291" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Stick shaping</text>
+<text x="410" y="317" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">deadband ±8 µs</text>
+<text x="410" y="341" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">×30° · ×90 °/s</text>
+<polyline points="220,310 320,310" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="270" y="296" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">sticks [µs]</text>
+<rect x="600" y="225" width="340" height="170" rx="6" fill="#fff" stroke="#d6362b" stroke-width="4"/>
+<text x="770" y="255" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">ATTITUDE LOOPS</text>
+<text x="770" y="281" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">angle P 3 + feed-forward 0.45</text>
+<text x="770" y="305" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">→ rate PID  (roll, pitch)</text>
+<text x="770" y="329" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">heading hold → rate PID  (yaw)</text>
+<text x="770" y="353" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">gyro low-pass 50 Hz</text>
+<text x="770" y="377" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">detail: attitude_loops, heading_hold</text>
+<polyline points="500,310 600,310" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="550" y="296" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">setpoints</text>
+<rect x="1050" y="250" width="200" height="120" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1150" y="279" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Mixer + output</text>
+<text x="1150" y="305" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">X quad, M1-M4</text>
+<text x="1150" y="329" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">motors 1150-1700 µs</text>
+<text x="1150" y="353" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">400 Hz PWM</text>
+<polyline points="940,310 1050,310" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="995" y="296" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">τ [1]</text>
+<rect x="1360" y="250" width="200" height="120" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1460" y="291" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Motors, frame</text>
+<text x="1460" y="317" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">ESC, motor, prop</text>
+<text x="1460" y="341" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">lag ≈ 50-80 ms</text>
+<polyline points="1250,310 1360,310" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1305" y="296" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">PWM [µs]</text>
+<rect x="1050" y="95" width="400" height="115" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1250" y="121.5" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Arming and safety</text>
+<text x="1250" y="147.5" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">SwA up or link lost → disarm</text>
+<text x="1250" y="171.5" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">tilt &gt; 45° for 100 ms → disarm</text>
+<text x="1250" y="195.5" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">rate &gt; 250 °/s, gyro silent 20 ms → disarm</text>
+<polyline points="1150,210 1150,250" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1162" y="236" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">overrides: motors off</text>
+<rect x="600" y="500" width="190" height="110" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="695" y="524" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Gyro</text>
+<text x="695" y="550" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">bias removed,</text>
+<text x="695" y="574" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">3 tracking notches</text>
+<text x="695" y="598" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">+ 62 Hz notch</text>
+<polyline points="695,500 695,395" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="705" y="450" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">p q r [°/s]</text>
+<rect x="820" y="500" width="220" height="110" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="930" y="524" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Attitude</text>
+<text x="930" y="550" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">Mahony filter</text>
+<text x="930" y="574" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">accel 15 Hz</text>
+<text x="930" y="598" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">Kp 1 → 0.1 in flight</text>
+<polyline points="930,500 930,395" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="940" y="450" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">φ θ [°]</text>
+<rect x="300" y="500" width="280" height="150" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="440" y="520" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Throttle path</text>
+<text x="440" y="546" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">stick curve, battery comp</text>
+<text x="440" y="570" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">×0.75…1.25</text>
+<text x="440" y="594" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">height help ±60 µs (SwD)</text>
+<text x="440" y="618" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">altitude hold: off in this build</text>
+<text x="440" y="642" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">detail: height_help, altitude_hold</text>
+<polyline points="220,565 300,565" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="260" y="551" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">CH3</text>
+<polyline points="500,650 500,668 1150,668 1150,370" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1160" y="600" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">collective [1]</text>
+<rect x="600" y="690" width="440" height="90" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="820" y="716" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Sensors</text>
+<text x="820" y="742" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">IMU1 gyro + accel 1 kHz</text>
+<text x="820" y="766" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">DPS310 baro, battery divider</text>
+<polyline points="695,690 695,610" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<polyline points="930,690 930,610" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<polyline points="600,735 380,735 380,650" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="490" y="721" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">baro, accel, battery</text>
+<polyline points="1460,370 1460,735 1040,735" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<text x="1470" y="560" font-size="16" fill="#808080" text-anchor="start" font-weight="normal">airframe motion</text>
+<text x="40" y="800" font-size="16" fill="#808080" text-anchor="start" font-weight="normal">Lines that cross do not connect; a dot marks a junction. Altitude hold is built but disabled; height help is the vertical damping on SwD.</text>
+</svg>

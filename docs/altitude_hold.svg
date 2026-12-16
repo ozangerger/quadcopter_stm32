@@ -1,0 +1,87 @@
+<svg xml:space="preserve" xmlns="http://www.w3.org/2000/svg" width="1900" height="660" viewBox="0 0 1900 660" font-family="DejaVu Sans, Arial, sans-serif"><defs>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#111111"/></marker>
+<marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b6fb3"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#808080"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#946200"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d6362b"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<text x="40" y="45" font-size="28" fill="#111111" text-anchor="start" font-weight="bold">ALTITUDE HOLD (built, disabled: ALT_HOLD_ENABLE 0)</text>
+<text x="40" y="75" font-size="18" fill="#808080" text-anchor="start" font-weight="normal">estimation/alt_hold.c. Numbers are read from the sources by scripts/gen_detail_diagrams.py.</text>
+<rect x="40" y="250" width="160" height="100" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="120" y="293" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Stick</text>
+<text x="120" y="319" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">CH3 [µs]</text>
+<polyline points="200,300 260,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<rect x="260" y="240" width="240" height="120" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="380" y="269" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Climb command</text>
+<text x="380" y="295" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">dead band ±80 µs</text>
+<text x="380" y="319" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">full at ±280 µs</text>
+<text x="380" y="343" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">+1 / −0.8 m/s</text>
+<polyline points="500,300 580,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<text x="545" y="286" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">vc</text>
+<circle cx="540" cy="300" r="5" fill="#111111"/>
+<rect x="580" y="250" width="200" height="100" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="680" y="281" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Target height</text>
+<text x="680" y="307" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">∫ vc</text>
+<text x="680" y="331" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">0.75 … 6 m</text>
+<polyline points="780,300 830,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<circle cx="850" cy="300" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
+<text x="850" y="307" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">Σ</text>
+<text x="828" y="274" font-size="20" fill="#111111" text-anchor="middle" font-weight="normal">+</text>
+<text x="872" y="340" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">−</text>
+<polyline points="870,300 910,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<rect x="910" y="265" width="140" height="70" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="980" y="293" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Height P</text>
+<text x="980" y="319" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">1 /s</text>
+<polyline points="1050,300 1090,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<circle cx="1110" cy="300" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
+<text x="1110" y="307" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">Σ</text>
+<text x="1088" y="274" font-size="20" fill="#111111" text-anchor="middle" font-weight="normal">+</text>
+<text x="1134" y="274" font-size="20" fill="#0b6fb3" text-anchor="middle" font-weight="normal">+</text>
+<polyline points="1130,300 1170,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<rect x="1170" y="265" width="130" height="70" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="1235" y="293" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Clamp</text>
+<text x="1235" y="319" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">±1.5 m/s</text>
+<polyline points="1300,300 1330,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<circle cx="1350" cy="300" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
+<text x="1350" y="307" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">Σ</text>
+<text x="1328" y="274" font-size="20" fill="#111111" text-anchor="middle" font-weight="normal">+</text>
+<text x="1372" y="340" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">−</text>
+<polyline points="1370,300 1410,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<text x="1390" y="290" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">ev</text>
+<rect x="1410" y="245" width="210" height="110" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="1515" y="269" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Climb-rate PI</text>
+<text x="1515" y="295" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">P 60 µs per m/s</text>
+<text x="1515" y="319" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">I 25, limit ±80 µs</text>
+<text x="1515" y="343" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">total ±150 µs</text>
+<polyline points="1620,300 1660,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<circle cx="1680" cy="300" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
+<text x="1680" y="307" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">Σ</text>
+<text x="1658" y="274" font-size="20" fill="#111111" text-anchor="middle" font-weight="normal">+</text>
+<text x="1702" y="274" font-size="20" fill="#111111" text-anchor="middle" font-weight="normal">+</text>
+<polyline points="1700,300 1750,300" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<text x="1725" y="286" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">µs</text>
+<rect x="1750" y="255" width="130" height="90" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="1815" y="293" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Collective</text>
+<text x="1815" y="319" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">to mixer</text>
+<polyline points="540,300 540,170 1110,170 1110,280" fill="none" stroke="#0b6fb3" stroke-width="3.2" stroke-dasharray="9 6" marker-end="url(#c)"/>
+<text x="830" y="156" font-size="16" fill="#0b6fb3" text-anchor="middle" font-weight="normal">climb command added directly (feed-forward)</text>
+<rect x="1580" y="100" width="200" height="70" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="1680" y="128" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Stick at engage</text>
+<text x="1680" y="154" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">collective base</text>
+<polyline points="1680,170 1680,280" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<rect x="780" y="450" width="320" height="90" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="940" y="476" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Height observer</text>
+<text x="940" y="502" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">h [m], v [m/s]</text>
+<text x="940" y="526" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">see height_help.svg</text>
+<polyline points="850,450 850,320" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="862" y="420" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">h</text>
+<polyline points="1100,495 1350,495 1350,320" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1250" y="483" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">v</text>
+<rect x="40" y="430" width="700" height="150" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="390" y="462" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Engage and release</text>
+<text x="390" y="488" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">engage: CH7 &gt; 1700 µs, above 0.8 m, baro fresh &lt; 300 ms</text>
+<text x="390" y="512" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">target starts at h + 0.8 v; stick position = zero climb</text>
+<text x="390" y="536" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">release: switch off, below 0.45 m, baro lost, stick cut</text>
+<text x="390" y="560" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">hand-back fades over 3 s; then the switch must go off first</text>
+<text x="40" y="630" font-size="16" fill="#808080" text-anchor="start" font-weight="normal">Disabled in this build; flights use height help (SwD) instead. The diagram turns solid red if ALT_HOLD_ENABLE becomes 1.</text>
+</svg>

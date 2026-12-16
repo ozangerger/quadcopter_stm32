@@ -1,95 +1,95 @@
 <svg xml:space="preserve" xmlns="http://www.w3.org/2000/svg" width="1740" height="760" viewBox="0 0 1740 760" font-family="DejaVu Sans, Arial, sans-serif"><defs>
-<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f2f2f2"/></marker>
-<marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7fd4ff"/></marker>
-<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a8a8a8"/></marker>
-<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ffd75f"/></marker>
-<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff5247"/></marker>
-</defs><rect width="100%" height="100%" fill="#000"/>
-<text x="40" y="45" font-size="28" fill="#f2f2f2" text-anchor="start" font-weight="bold">ROLL AND PITCH ATTITUDE LOOPS (as flown: predictor off)</text>
-<text x="40" y="75" font-size="18" fill="#a8a8a8" text-anchor="start" font-weight="normal">Same structure for both axes. Numbers are read from src/controller.c by scripts/gen_attitude_diagram.py.</text>
-<rect x="40" y="280" width="200" height="100" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="140" y="311" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">Stick to angle</text>
-<text x="140" y="337" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">deadband ±8 µs</text>
-<text x="140" y="361" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">× 30° full stick</text>
-<polyline points="240,330 330,330" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<text x="285" y="358" font-size="16" fill="#ffd75f" text-anchor="middle" font-weight="normal">θ sp [rad]</text>
-<circle cx="350" cy="330" r="20" fill="#000" stroke="#f2f2f2" stroke-width="2.2"/>
-<text x="350" y="337" font-size="22" fill="#f2f2f2" text-anchor="middle" font-weight="normal">Σ</text>
-<text x="330" y="304" font-size="20" fill="#f2f2f2" text-anchor="middle" font-weight="normal">+</text>
-<text x="372" y="370" font-size="22" fill="#f2f2f2" text-anchor="middle" font-weight="normal">−</text>
-<polyline points="370,330 440,330" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<text x="405" y="320" font-size="16" fill="#ffd75f" text-anchor="middle" font-weight="normal">error</text>
-<rect x="440" y="285" width="170" height="90" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="525" y="323" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">Angle P</text>
-<text x="525" y="349" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">3 × error</text>
-<polyline points="610,330 680,330" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<circle cx="700" cy="330" r="20" fill="#000" stroke="#f2f2f2" stroke-width="2.2"/>
-<text x="700" y="337" font-size="22" fill="#f2f2f2" text-anchor="middle" font-weight="normal">Σ</text>
-<text x="676" y="304" font-size="20" fill="#f2f2f2" text-anchor="middle" font-weight="normal">+</text>
-<text x="724" y="304" font-size="20" fill="#7fd4ff" text-anchor="middle" font-weight="normal">+</text>
-<polyline points="720,330 790,330" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<rect x="790" y="285" width="140" height="90" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="860" y="323" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">Clamp</text>
-<text x="860" y="349" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">±150 °/s</text>
-<polyline points="930,330 1040,330" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<text x="985" y="358" font-size="16" fill="#ffd75f" text-anchor="middle" font-weight="normal">rate sp [rad/s]</text>
-<polyline points="290,330 290,160 440,160" fill="none" stroke="#7fd4ff" stroke-width="3.2"/>
-<circle cx="290" cy="330" r="5" fill="#7fd4ff"/>
-<rect x="440" y="120" width="360" height="80" rx="6" fill="#000" stroke="#7fd4ff" stroke-width="2.5"/>
-<text x="620" y="153" font-size="22" fill="#7fd4ff" text-anchor="middle" font-weight="bold">Stick feed-forward</text>
-<text x="620" y="179" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">0.45 × d(θ sp)/dt, 10 Hz low-pass</text>
-<polyline points="700,200 700,310" fill="none" stroke="#7fd4ff" stroke-width="3.2" marker-end="url(#c)"/>
-<text x="440" y="105" font-size="16" fill="#7fd4ff" text-anchor="start" font-weight="normal">a stick move does not wait for an angle error to build up</text>
-<circle cx="1060" cy="330" r="20" fill="#000" stroke="#f2f2f2" stroke-width="2.2"/>
-<text x="1060" y="337" font-size="22" fill="#f2f2f2" text-anchor="middle" font-weight="normal">Σ</text>
-<text x="1040" y="304" font-size="20" fill="#f2f2f2" text-anchor="middle" font-weight="normal">+</text>
-<text x="1082" y="370" font-size="22" fill="#f2f2f2" text-anchor="middle" font-weight="normal">−</text>
-<polyline points="1080,330 1140,330" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<circle cx="1110" cy="330" r="5" fill="#f2f2f2"/>
-<polyline points="1110,330 1110,235 1140,235" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<rect x="1140" y="200" width="230" height="70" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="1255" y="228" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">P</text>
-<text x="1255" y="254" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">0.04 × error</text>
-<rect x="1140" y="290" width="230" height="80" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="1255" y="311" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">I</text>
-<text x="1255" y="337" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">0.04, limit ±0.05</text>
-<text x="1255" y="361" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">frozen at motor limit</text>
-<rect x="1140" y="390" width="230" height="80" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="1255" y="411" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">D on rate</text>
-<text x="1255" y="437" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">0.0005 × d(rate)/dt,</text>
-<text x="1255" y="461" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">50 Hz low-pass</text>
-<circle cx="1450" cy="330" r="20" fill="#000" stroke="#f2f2f2" stroke-width="2.2"/>
-<text x="1450" y="337" font-size="22" fill="#f2f2f2" text-anchor="middle" font-weight="normal">Σ</text>
-<polyline points="1370,235 1450,235 1450,310" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<polyline points="1370,330 1430,330" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<polyline points="1370,430 1450,430 1450,350" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<text x="1472" y="370" font-size="22" fill="#f2f2f2" text-anchor="middle" font-weight="normal">−</text>
-<polyline points="1470,330 1540,330" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<text x="1505" y="318" font-size="16" fill="#ffd75f" text-anchor="middle" font-weight="normal">τ [1]</text>
-<rect x="1540" y="280" width="150" height="100" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="1615" y="311" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">Mixer</text>
-<text x="1615" y="337" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">roll, pitch,</text>
-<text x="1615" y="361" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">yaw, collective</text>
-<rect x="260" y="560" width="200" height="80" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="360" y="593" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">Attitude</text>
-<text x="360" y="619" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">roll, pitch [° → rad]</text>
-<polyline points="360,560 360,350" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<rect x="1210" y="560" width="200" height="80" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="1310" y="593" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">Gyro</text>
-<text x="1310" y="619" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">[°/s → rad/s]</text>
-<rect x="950" y="560" width="220" height="80" rx="6" fill="#000" stroke="#ff5247" stroke-width="2.5"/>
-<text x="1060" y="593" font-size="22" fill="#ff5247" text-anchor="middle" font-weight="bold">Low-pass</text>
-<text x="1060" y="619" font-size="18" fill="#f2f2f2" text-anchor="middle" font-weight="normal">50 Hz, 2nd order</text>
-<polyline points="1210,600 1170,600" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<polyline points="1060,560 1060,350" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<circle cx="1060" cy="430" r="5" fill="#f2f2f2"/>
-<polyline points="1060,430 1140,430" fill="none" stroke="#f2f2f2" stroke-width="2.2" marker-end="url(#w)"/>
-<text x="1050" y="500" font-size="16" fill="#ffd75f" text-anchor="end" font-weight="normal">rate [rad/s]</text>
-<rect x="1140" y="70" width="330" height="90" rx="6" fill="#000" stroke="#a8a8a8" stroke-width="2.5" stroke-dasharray="9 6"/>
-<text x="1305" y="96" font-size="22" fill="#a8a8a8" text-anchor="middle" font-weight="bold">Delay predictor: OFF</text>
-<text x="1305" y="122" font-size="18" fill="#a8a8a8" text-anchor="middle" font-weight="normal">PREDICTOR_ENABLE 0</text>
-<text x="1305" y="146" font-size="18" fill="#a8a8a8" text-anchor="middle" font-weight="normal">P terms would look 30 ms ahead</text>
-<polyline points="1240,160 1240,200" fill="none" stroke="#a8a8a8" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
-<text x="40" y="690" font-size="18" fill="#f2f2f2" text-anchor="start" font-weight="normal">Yaw: heading hold sets the rate setpoint (heading_hold in controller.c); rate loop Kp 0.2, Ki 0.05, Kd 0, I limit ±0.1.</text>
-<text x="40" y="725" font-size="18" fill="#a8a8a8" text-anchor="start" font-weight="normal">White = signal. Cyan = feed-forward. Grey dashed = disabled. Yellow = signal name and unit.</text>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#111111"/></marker>
+<marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b6fb3"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#808080"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#946200"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d6362b"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<text x="40" y="45" font-size="28" fill="#111111" text-anchor="start" font-weight="bold">ROLL AND PITCH ATTITUDE LOOPS (as flown: predictor off)</text>
+<text x="40" y="75" font-size="18" fill="#808080" text-anchor="start" font-weight="normal">Same structure for both axes. Numbers are read from src/controller.c by scripts/gen_attitude_diagram.py.</text>
+<rect x="40" y="280" width="200" height="100" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="140" y="311" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Stick to angle</text>
+<text x="140" y="337" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">deadband ±8 µs</text>
+<text x="140" y="361" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">× 30° full stick</text>
+<polyline points="240,330 330,330" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="285" y="358" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">θ sp [rad]</text>
+<circle cx="350" cy="330" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
+<text x="350" y="337" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">Σ</text>
+<text x="330" y="304" font-size="20" fill="#111111" text-anchor="middle" font-weight="normal">+</text>
+<text x="372" y="370" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">−</text>
+<polyline points="370,330 440,330" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="405" y="320" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">error</text>
+<rect x="440" y="285" width="170" height="90" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="525" y="323" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Angle P</text>
+<text x="525" y="349" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">3 × error</text>
+<polyline points="610,330 680,330" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<circle cx="700" cy="330" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
+<text x="700" y="337" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">Σ</text>
+<text x="676" y="304" font-size="20" fill="#111111" text-anchor="middle" font-weight="normal">+</text>
+<text x="724" y="304" font-size="20" fill="#0b6fb3" text-anchor="middle" font-weight="normal">+</text>
+<polyline points="720,330 790,330" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<rect x="790" y="285" width="140" height="90" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="860" y="323" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Clamp</text>
+<text x="860" y="349" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">±150 °/s</text>
+<polyline points="930,330 1040,330" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="985" y="358" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">rate sp [rad/s]</text>
+<polyline points="290,330 290,160 440,160" fill="none" stroke="#0b6fb3" stroke-width="3.2"/>
+<circle cx="290" cy="330" r="5" fill="#0b6fb3"/>
+<rect x="440" y="120" width="360" height="80" rx="6" fill="#fff" stroke="#0b6fb3" stroke-width="2.5"/>
+<text x="620" y="153" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Stick feed-forward</text>
+<text x="620" y="179" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">0.45 × d(θ sp)/dt, 10 Hz low-pass</text>
+<polyline points="700,200 700,310" fill="none" stroke="#0b6fb3" stroke-width="3.2" marker-end="url(#c)"/>
+<text x="440" y="105" font-size="16" fill="#0b6fb3" text-anchor="start" font-weight="normal">a stick move does not wait for an angle error to build up</text>
+<circle cx="1060" cy="330" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
+<text x="1060" y="337" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">Σ</text>
+<text x="1040" y="304" font-size="20" fill="#111111" text-anchor="middle" font-weight="normal">+</text>
+<text x="1082" y="370" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">−</text>
+<polyline points="1080,330 1140,330" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<circle cx="1110" cy="330" r="5" fill="#111111"/>
+<polyline points="1110,330 1110,235 1140,235" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<rect x="1140" y="200" width="230" height="70" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1255" y="228" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">P</text>
+<text x="1255" y="254" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">0.04 × error</text>
+<rect x="1140" y="290" width="230" height="80" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1255" y="311" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">I</text>
+<text x="1255" y="337" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">0.04, limit ±0.05</text>
+<text x="1255" y="361" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">frozen at motor limit</text>
+<rect x="1140" y="390" width="230" height="80" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1255" y="411" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">D on rate</text>
+<text x="1255" y="437" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">0.0005 × d(rate)/dt,</text>
+<text x="1255" y="461" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">50 Hz low-pass</text>
+<circle cx="1450" cy="330" r="20" fill="#fff" stroke="#111111" stroke-width="2.2"/>
+<text x="1450" y="337" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">Σ</text>
+<polyline points="1370,235 1450,235 1450,310" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<polyline points="1370,330 1430,330" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<polyline points="1370,430 1450,430 1450,350" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1472" y="370" font-size="22" fill="#111111" text-anchor="middle" font-weight="normal">−</text>
+<polyline points="1470,330 1540,330" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1505" y="318" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">τ [1]</text>
+<rect x="1540" y="280" width="150" height="100" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1615" y="311" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Mixer</text>
+<text x="1615" y="337" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">roll, pitch,</text>
+<text x="1615" y="361" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">yaw, collective</text>
+<rect x="260" y="560" width="200" height="80" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="360" y="593" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Attitude</text>
+<text x="360" y="619" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">roll, pitch [° → rad]</text>
+<polyline points="360,560 360,350" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<rect x="1210" y="560" width="200" height="80" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1310" y="593" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Gyro</text>
+<text x="1310" y="619" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">[°/s → rad/s]</text>
+<rect x="950" y="560" width="220" height="80" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1060" y="593" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Low-pass</text>
+<text x="1060" y="619" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">50 Hz, 2nd order</text>
+<polyline points="1210,600 1170,600" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<polyline points="1060,560 1060,350" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<circle cx="1060" cy="430" r="5" fill="#111111"/>
+<polyline points="1060,430 1140,430" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1050" y="500" font-size="16" fill="#946200" text-anchor="end" font-weight="normal">rate [rad/s]</text>
+<rect x="1140" y="70" width="330" height="90" rx="6" fill="#fff" stroke="#808080" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="1305" y="96" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Delay predictor: OFF</text>
+<text x="1305" y="122" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">PREDICTOR_ENABLE 0</text>
+<text x="1305" y="146" font-size="18" fill="#666" text-anchor="middle" font-weight="normal">P terms would look 30 ms ahead</text>
+<polyline points="1240,160 1240,200" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<text x="40" y="690" font-size="18" fill="#111111" text-anchor="start" font-weight="normal">Yaw: heading hold sets the rate setpoint (heading_hold in controller.c); rate loop Kp 0.2, Ki 0.05, Kd 0, I limit ±0.1.</text>
+<text x="40" y="725" font-size="18" fill="#808080" text-anchor="start" font-weight="normal">Black = signal. Blue = feed-forward. Grey dashed = disabled. Brown = signal name and unit.</text>
 </svg>

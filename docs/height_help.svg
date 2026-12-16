@@ -1,0 +1,84 @@
+<svg xml:space="preserve" xmlns="http://www.w3.org/2000/svg" width="1860" height="780" viewBox="0 0 1860 780" font-family="DejaVu Sans, Arial, sans-serif"><defs>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#111111"/></marker>
+<marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b6fb3"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#808080"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#946200"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d6362b"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<text x="40" y="45" font-size="28" fill="#111111" text-anchor="start" font-weight="bold">HEIGHT HELP: VERTICAL ACCELERATION AND CLIMB-RATE DAMPING (SwD)</text>
+<text x="40" y="75" font-size="18" fill="#808080" text-anchor="start" font-weight="normal">estimation/vert_assist.c, with the height observer from estimation/alt_hold.c. Numbers are read from the sources by scripts/gen_detail_diagrams.py.</text>
+<rect x="40" y="140" width="180" height="90" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="130" y="166" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Accelerometer</text>
+<text x="130" y="192" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">IMU1, 1 kHz</text>
+<text x="130" y="216" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">body frame [g]</text>
+<polyline points="220,185 290,185" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<rect x="290" y="120" width="240" height="110" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="410" y="156" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Vertical accel</text>
+<text x="410" y="182" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">rotate with φ θ, −1 g</text>
+<text x="410" y="206" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">low-pass 10 Hz</text>
+<polyline points="530,195 610,195" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="570" y="181" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">a_up</text>
+<rect x="40" y="330" width="180" height="90" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="130" y="368" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Barometer</text>
+<text x="130" y="394" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">DPS310, I2C</text>
+<polyline points="220,375 290,375" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<rect x="290" y="320" width="240" height="110" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="410" y="356" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Pa → height</text>
+<text x="410" y="382" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">zero: first 16 samples</text>
+<text x="410" y="406" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">step guard</text>
+<polyline points="530,375 570,375 570,280 610,280" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="545" y="395" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">h_baro</text>
+<rect x="610" y="140" width="260" height="170" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="740" y="182" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Height observer</text>
+<text x="740" y="208" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">3 states: h, v, a bias</text>
+<text x="740" y="232" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">poles at 1.8 rad/s</text>
+<text x="740" y="256" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">predict 1 kHz,</text>
+<text x="740" y="280" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">baro corrects per sample</text>
+<rect x="960" y="100" width="360" height="110" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1140" y="124" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Engage gate</text>
+<text x="1140" y="150" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">SwD, above 0.8 m for 1 s</text>
+<text x="1140" y="174" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">stick &gt; 1470 µs, tilt &lt; 30°</text>
+<text x="1140" y="198" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">release &lt; 0.45 m or &lt; 1450 µs</text>
+<polyline points="870,170 910,170 910,155 960,155" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="890" y="160" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">h</text>
+<rect x="960" y="225" width="240" height="80" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1080" y="258" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Climb damping</text>
+<text x="1080" y="284" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">40 µs per m/s, ±25</text>
+<polyline points="870,255 960,255" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="915" y="247" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">v</text>
+<rect x="960" y="350" width="240" height="110" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1080" y="386" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Unexpected accel</text>
+<text x="1080" y="412" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">(a − ba) − expected</text>
+<text x="1080" y="436" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">low-pass 1 Hz</text>
+<polyline points="870,295 920,295 920,405 960,405" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="930" y="345" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">a − ba</text>
+<rect x="960" y="520" width="240" height="120" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1080" y="549" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Expected accel</text>
+<text x="1080" y="575" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">0.0265 m/s² per µs</text>
+<text x="1080" y="599" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">× (command − 1540 µs)</text>
+<text x="1080" y="623" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">command lagged 50 ms</text>
+<polyline points="1080,520 1080,460" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<rect x="700" y="530" width="200" height="100" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="800" y="561" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Stick</text>
+<text x="800" y="587" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">collective [µs]</text>
+<text x="800" y="611" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">CH3, through curve</text>
+<polyline points="900,580 960,580" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<rect x="1330" y="300" width="250" height="140" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1455" y="339" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Correction</text>
+<text x="1455" y="365" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">−unexpected ÷ 0.0265</text>
+<text x="1455" y="389" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">− damping</text>
+<text x="1455" y="413" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">limit ±60 µs</text>
+<polyline points="1200,405 1330,405" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<polyline points="1200,265 1265,265 1265,350 1330,350" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<polyline points="1320,155 1455,155 1455,300" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1465" y="235" font-size="16" fill="#946200" text-anchor="start" font-weight="normal">on / off, fade 1 s</text>
+<polyline points="1580,370 1640,370" fill="none" stroke="#111111" stroke-width="2.2" marker-end="url(#w)"/>
+<text x="1610" y="356" font-size="16" fill="#946200" text-anchor="middle" font-weight="normal">µs</text>
+<rect x="1640" y="320" width="200" height="100" rx="6" fill="#fff" stroke="#d6362b" stroke-width="2.5"/>
+<text x="1740" y="351" font-size="22" fill="#000" text-anchor="middle" font-weight="bold">Collective</text>
+<text x="1740" y="377" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">stick + correction</text>
+<text x="1740" y="401" font-size="18" fill="#000" text-anchor="middle" font-weight="normal">before battery comp</text>
+<polyline points="1455,440 1455,690 1080,690 1080,640" fill="none" stroke="#808080" stroke-width="2.2" stroke-dasharray="9 6" marker-end="url(#g)"/>
+<text x="1270" y="678" font-size="16" fill="#808080" text-anchor="middle" font-weight="normal">own correction goes back into the command</text>
+<text x="40" y="745" font-size="16" fill="#808080" text-anchor="start" font-weight="normal">The stick still sets thrust; height help only cancels vertical acceleration the throttle did not ask for. Off with the altitude hold, on the rig, tipped far, or without a barometer sample under 300 ms.</text>
+</svg>

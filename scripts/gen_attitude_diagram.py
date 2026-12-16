@@ -7,11 +7,14 @@ cannot go out of date without the next run showing it. Run from anywhere:
     python3 scripts/gen_attitude_diagram.py
 """
 import re
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-ctrl = (ROOT / "src" / "controller.c").read_text()
-main = (ROOT / "src" / "main.c").read_text()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from svgdiagram import ROOT, RED, CYAN, YEL, WHITE, GREY, Diagram, read
+
+ctrl = read("src/controller.c")
+main = read("src/main.c")
 
 
 def define(name, text=ctrl):
@@ -52,149 +55,97 @@ yaw_limit = float(re.search(r"I_LIMIT\[3\]\s*=\s*\{[^}]*,\s*([\d.]+)f\s*\}", ctr
 
 
 def g(v):
-    return ("%g" % v)
+    return "%g" % v
 
 
-W, H = 1740, 760
-RED, CYAN, YEL, WHITE, GREY = "#ff5247", "#7fd4ff", "#ffd75f", "#f2f2f2", "#a8a8a8"
-out = []
-
-
-def add(s):
-    out.append(s)
-
-
-def text(x, y, s, size=18, fill=WHITE, anchor="middle", weight="normal"):
-    add('<text x="%g" y="%g" font-size="%d" fill="%s" text-anchor="%s" font-weight="%s">%s</text>'
-        % (x, y, size, fill, anchor, weight, s))
-
-
-def box(x, y, w, h, title, lines=(), stroke=RED, dash=False):
-    add('<rect x="%g" y="%g" width="%g" height="%g" rx="6" fill="#000" stroke="%s" stroke-width="2.5"%s/>'
-        % (x, y, w, h, stroke, ' stroke-dasharray="9 6"' if dash else ""))
-    n = len(lines)
-    top = y + h / 2 - (22 + 24 * n + 4) / 2        # the title and lines are centred in the box
-    text(x + w / 2, top + 18, title, 22, stroke, weight="bold")
-    for i, line in enumerate(lines):
-        text(x + w / 2, top + 44 + i * 24, line, 18, GREY if dash else WHITE)
-
-
-def node(cx, cy):
-    add('<circle cx="%g" cy="%g" r="20" fill="#000" stroke="%s" stroke-width="2.2"/>' % (cx, cy, WHITE))
-    text(cx, cy + 7, "Σ", 22)
-
-
-def dot(x, y, color=WHITE):
-    add('<circle cx="%g" cy="%g" r="5" fill="%s"/>' % (x, y, color))
-
-
-def line(pts, color=WHITE, dash=False, width=2.2, arrow=True):
-    marker = {WHITE: "w", CYAN: "c", GREY: "g", YEL: "y", RED: "r"}[color]
-    add('<polyline points="%s" fill="none" stroke="%s" stroke-width="%g"%s%s/>'
-        % (" ".join("%g,%g" % p for p in pts), color, width,
-           ' stroke-dasharray="9 6"' if dash else "",
-           ' marker-end="url(#%s)"' % marker if arrow else ""))
-
-
-add('<svg xml:space="preserve" xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" '
-    'font-family="DejaVu Sans, Arial, sans-serif"><defs>' % (W, H, W, H))
-for mid, col in (("w", WHITE), ("c", CYAN), ("g", GREY), ("y", YEL), ("r", RED)):
-    add('<marker id="%s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" '
-        'markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="%s"/></marker>' % (mid, col))
-add('</defs><rect width="100%" height="100%" fill="#000"/>')
-text(40, 45, "ROLL AND PITCH ATTITUDE LOOPS (%s)" % ("predictor ON" if predictor_on else "as flown: predictor off"),
-     28, anchor="start", weight="bold")
-text(40, 75, "Same structure for both axes. Numbers are read from src/controller.c by scripts/gen_attitude_diagram.py.",
-     18, GREY, anchor="start")
-
+d = Diagram(1740, 760, "ROLL AND PITCH ATTITUDE LOOPS (%s)" % ("predictor ON" if predictor_on else "as flown: predictor off"),
+            "Same structure for both axes. Numbers are read from src/controller.c by scripts/gen_attitude_diagram.py.")
 CY = 330  # main signal row
 
 # stick -> angle setpoint
-box(40, CY - 50, 200, 100, "Stick to angle", ["deadband ±%d µs" % deadband, "× %g° full stick" % max_angle])
-line([(240, CY), (330, CY)])
-text(285, CY + 28, "θ sp [rad]", 16, YEL)
+d.box(40, CY - 50, 200, 100, "Stick to angle", ["deadband ±%d µs" % deadband, "× %g° full stick" % max_angle])
+d.line([(240, CY), (330, CY)])
+d.text(285, CY + 28, "θ sp [rad]", 16, YEL)
 
 # sum: angle error
-node(350, CY)
-text(330, CY - 26, "+", 20)
-text(372, CY + 40, "−", 22)
-line([(370, CY), (440, CY)])
-text(405, CY - 10, "error", 16, YEL)
+d.node(350, CY)
+d.text(330, CY - 26, "+", 20)
+d.text(372, CY + 40, "−", 22)
+d.line([(370, CY), (440, CY)])
+d.text(405, CY - 10, "error", 16, YEL)
 
 # angle P
-box(440, CY - 45, 170, 90, "Angle P", ["%s × error" % g(angle_p)])
-line([(610, CY), (680, CY)])
+d.box(440, CY - 45, 170, 90, "Angle P", ["%s × error" % g(angle_p)])
+d.line([(610, CY), (680, CY)])
 
 # sum: rate setpoint (the stick feed-forward joins here)
-node(700, CY)
-text(676, CY - 26, "+", 20)
-text(724, CY - 26, "+", 20, CYAN)
-line([(720, CY), (790, CY)])
+d.node(700, CY)
+d.text(676, CY - 26, "+", 20)
+d.text(724, CY - 26, "+", 20, CYAN)
+d.line([(720, CY), (790, CY)])
 
 # clamp
-box(790, CY - 45, 140, 90, "Clamp", ["±%g °/s" % max_rate])
-line([(930, CY), (1040, CY)])
-text(985, CY + 28, "rate sp [rad/s]", 16, YEL)
+d.box(790, CY - 45, 140, 90, "Clamp", ["±%g °/s" % max_rate])
+d.line([(930, CY), (1040, CY)])
+d.text(985, CY + 28, "rate sp [rad/s]", 16, YEL)
 
 # stick feed-forward (cyan): taps the angle setpoint and joins the rate setpoint
-line([(290, CY), (290, 160), (440, 160)], CYAN, width=3.2, arrow=False)
-dot(290, CY, CYAN)
-box(440, 120, 360, 80, "Stick feed-forward", ["%s × d(θ sp)/dt, %g Hz low-pass" % (g(ff_gain), ff_hz)], stroke=CYAN)
-line([(700, 200), (700, CY - 20)], CYAN, width=3.2)
-text(440, 105, "a stick move does not wait for an angle error to build up", 16, CYAN, anchor="start")
+d.line([(290, CY), (290, 160), (440, 160)], CYAN, width=3.2, arrow=False)
+d.dot(290, CY, CYAN)
+d.box(440, 120, 360, 80, "Stick feed-forward", ["%s × d(θ sp)/dt, %g Hz low-pass" % (g(ff_gain), ff_hz)], stroke=CYAN)
+d.line([(700, 200), (700, CY - 20)], CYAN, width=3.2)
+d.text(440, 105, "a stick move does not wait for an angle error to build up", 16, CYAN, anchor="start")
 
 # sum: rate error
-node(1060, CY)
-text(1040, CY - 26, "+", 20)
-text(1082, CY + 40, "−", 22)
-line([(1080, CY), (1140, CY)])
-dot(1110, CY)
-line([(1110, CY), (1110, 235), (1140, 235)])
+d.node(1060, CY)
+d.text(1040, CY - 26, "+", 20)
+d.text(1082, CY + 40, "−", 22)
+d.line([(1080, CY), (1140, CY)])
+d.dot(1110, CY)
+d.line([(1110, CY), (1110, 235), (1140, 235)])
 
 # rate PID: P and I act on the error, D on the measured rate
-box(1140, 200, 230, 70, "P", ["%s × error" % g(kp[0])])
-box(1140, 290, 230, 80, "I", ["%s, limit ±%s" % (g(ki[0]), g(i_limit)), "frozen at motor limit"])
-box(1140, 390, 230, 80, "D on rate", ["%s × d(rate)/dt," % g(kd[0]), "%g Hz low-pass" % dterm_hz])
+d.box(1140, 200, 230, 70, "P", ["%s × error" % g(kp[0])])
+d.box(1140, 290, 230, 80, "I", ["%s, limit ±%s" % (g(ki[0]), g(i_limit)), "frozen at motor limit"])
+d.box(1140, 390, 230, 80, "D on rate", ["%s × d(rate)/dt," % g(kd[0]), "%g Hz low-pass" % dterm_hz])
 
 # torque sum
-node(1450, CY)
-line([(1370, 235), (1450, 235), (1450, CY - 20)])
-line([(1370, CY), (1430, CY)])
-line([(1370, 430), (1450, 430), (1450, CY + 20)])
-text(1472, CY + 40, "−", 22)
-line([(1470, CY), (1540, CY)])
-text(1505, CY - 12, "τ [1]", 16, YEL)
-box(1540, CY - 50, 150, 100, "Mixer", ["roll, pitch,", "yaw, collective"])
+d.node(1450, CY)
+d.line([(1370, 235), (1450, 235), (1450, CY - 20)])
+d.line([(1370, CY), (1430, CY)])
+d.line([(1370, 430), (1450, 430), (1450, CY + 20)])
+d.text(1472, CY + 40, "−", 22)
+d.line([(1470, CY), (1540, CY)])
+d.text(1505, CY - 12, "τ [1]", 16, YEL)
+d.box(1540, CY - 50, 150, 100, "Mixer", ["roll, pitch,", "yaw, collective"])
 
 # feedback: attitude angle
-box(260, 560, 200, 80, "Attitude", ["roll, pitch [° → rad]"])
-line([(360, 560), (360, CY + 20)])
+d.box(260, 560, 200, 80, "Attitude", ["roll, pitch [° → rad]"])
+d.line([(360, 560), (360, CY + 20)])
 
 # feedback: gyro rate
-box(1210, 560, 200, 80, "Gyro", ["[°/s → rad/s]"])
-box(950, 560, 220, 80, "Low-pass", ["%g Hz, 2nd order" % gyro_hz])
-line([(1210, 600), (1170, 600)])
-line([(1060, 560), (1060, CY + 20)])
-dot(1060, 430)
-line([(1060, 430), (1140, 430)])
-text(1050, 500, "rate [rad/s]", 16, YEL, anchor="end")
+d.box(1210, 560, 200, 80, "Gyro", ["[°/s → rad/s]"])
+d.box(950, 560, 220, 80, "Low-pass", ["%g Hz, 2nd order" % gyro_hz])
+d.line([(1210, 600), (1170, 600)])
+d.line([(1060, 560), (1060, CY + 20)])
+d.dot(1060, 430)
+d.line([(1060, 430), (1140, 430)])
+d.text(1050, 500, "rate [rad/s]", 16, YEL, anchor="end")
 
 # delay predictor
 if predictor_on:
-    box(1140, 70, 330, 90, "Delay predictor", ["P terms look %d ms ahead" % pred_steps], stroke=RED)
-    line([(1240, 160), (1240, 200)], RED)
+    d.box(1140, 70, 330, 90, "Delay predictor", ["P terms look %d ms ahead" % pred_steps], stroke=RED)
+    d.line([(1240, 160), (1240, 200)], RED)
 else:
-    box(1140, 70, 330, 90, "Delay predictor: OFF", ["PREDICTOR_ENABLE 0", "P terms would look %d ms ahead" % pred_steps],
+    d.box(1140, 70, 330, 90, "Delay predictor: OFF", ["PREDICTOR_ENABLE 0", "P terms would look %d ms ahead" % pred_steps],
         stroke=GREY, dash=True)
-    line([(1240, 160), (1240, 200)], GREY, dash=True)
+    d.line([(1240, 160), (1240, 200)], GREY, dash=True)
 
 # yaw note and legend
-text(40, 690, "Yaw: heading hold sets the rate setpoint (heading_hold in controller.c); rate loop Kp %s, Ki %s, Kd %s, I limit ±%s."
+d.text(40, 690, "Yaw: heading hold sets the rate setpoint (heading_hold in controller.c); rate loop Kp %s, Ki %s, Kd %s, I limit ±%s."
      % (g(yaw_kp), g(yaw_ki), g(yaw_kd), g(yaw_limit)), 18, anchor="start")
-text(40, 725, "White = signal. Cyan = feed-forward. Grey dashed = disabled. Yellow = signal name and unit.", 18, GREY, anchor="start")
-add("</svg>")
+d.text(40, 725, "Black = signal. Blue = feed-forward. Grey dashed = disabled. Brown = signal name and unit.", 18, GREY, anchor="start")
 
-dest = ROOT / "docs" / "attitude_loops.svg"
-dest.write_text("\n".join(out))
+dest = d.save("docs/attitude_loops.svg")
 print("wrote", dest, "| predictor", "on" if predictor_on else "off",
       "| angle P", angle_p, "| FF", ff_gain, "| kp", kp[0], "ki", ki[0], "kd", kd[0])
