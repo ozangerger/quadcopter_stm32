@@ -17,6 +17,7 @@ ArduPilot's `MatekH743` hwdef (shared by H743-WING/SLIM/MINI), see
 | Props           | 10" (2× CW, 2× CCW)                                         |
 | Battery         | 3S LiPo 11.1 V, 5500 mAh                                    |
 | Power dist.     | PDB-XT60 (5 V and 12 V regulated outputs)                   |
+| Storage         | microSD card on the board's card slot (SanDisk Ultra 32 GB, FAT32), flight log |
 
 ## MCU pin map (what this firmware uses)
 
@@ -117,6 +118,18 @@ from a timer at a fixed rate.
 
 V1.0 (MPU6000 + ICM20602) and V1.5 (MPU6000 + ICM42605) use other chips; this
 firmware targets V3 only.
+
+### microSD card (flight log)
+
+| Signal | Pin  | Notes                              |
+|--------|------|------------------------------------|
+| D0–D3  | PC8–PC11 | SDMMC1, 4-bit data, AF12       |
+| CK     | PC12 | SDMMC1 clock, 25 MHz after identification (400 kHz while identifying) |
+| CMD    | PD2  | SDMMC1 command, AF12               |
+
+The card needs a FAT32 partition with an MBR table. Insert or remove it with the
+board unpowered. Log format and how to read it: [flight_log.md](flight_log.md),
+"SD card log".
 
 ### Misc
 

@@ -166,7 +166,9 @@ Yaw needs a higher gain because yaw torque comes only from prop drag: about
 A second controller set for roll and pitch, flown in flights 44 to 48. It is
 disabled (`PREDICTOR_ENABLE 0` in main.c) since the rear-left ESC failed in
 flight 48, so flight and rig mode both use the controller described above. The
-cause of the failure is not established. When enabled, it applies in flight only:
+cause of that failure was mainly a faulty solder joint on a thin wire at the motor
+plug; the predictor stays disabled until it has been validated with extensive
+tests. When enabled, it applies in flight only:
 
 | Item               | Rig mode   | Flight    |
 |--------------------|------------|-----------|

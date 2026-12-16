@@ -146,8 +146,9 @@ All of:
 - Prop guards fitted, a cleared room of at least 4 × 4 m, nobody else inside, a
   lit and textured floor.
 
-The cause of the rear-left ESC failure (flight 48) and of the transmitter
-switching itself off are still unknown. These flights are also their test.
+The rear-left ESC failure (flight 48) was mainly a faulty solder joint on a thin
+wire. The cause of the transmitter switching itself off is still unknown. These
+flights are also its test.
 
 ## Open
 
