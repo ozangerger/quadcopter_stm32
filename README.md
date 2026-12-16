@@ -60,6 +60,22 @@ part of the next steps; the comparison is in the extended version.
 
 *Each bar is one flight. Notes mark where a new capability first flew. The red bar is flight 48.*
 
+## Flight videos
+
+Two cameras and the on-board log side by side. Click a thumbnail to watch on YouTube.
+
+[![Flight 55: a longer hover indoors](https://img.youtube.com/vi/xWeWhQmJx9o/hqdefault.jpg)](https://youtu.be/xWeWhQmJx9o)
+
+*Flight 55: a longer hover indoors, 62 s in the air.*
+
+[![Flight 56: a hover indoors](https://img.youtube.com/vi/4OVRcp2Ci2U/hqdefault.jpg)](https://youtu.be/4OVRcp2Ci2U)
+
+*Flight 56: a hover indoors, the flight in the animation above.*
+
+[![Flight 57: a hover with yaw turns](https://img.youtube.com/vi/IjJLx470O3U/hqdefault.jpg)](https://youtu.be/IjJLx470O3U)
+
+*Flight 57: a hover with yaw turns.*
+
 ## What went wrong
 
 - **I connected the motor wires in mirrored order.** The drone corrected the wrong way. The logs showed it, I
