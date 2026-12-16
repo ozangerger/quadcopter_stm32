@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="760" viewBox="0 0 1700 760" font-family="DejaVu Serif, Times New Roman, serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs><rect width="100%" height="100%" fill="#fff"/>
+<text x="40" y="45" font-size="28" font-style="normal" font-weight="bold" fill="#000"><tspan>Yaw loop, detail: from the rate PI to the motors</tspan></text>
+<text x="40" y="266" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>U(s)</tspan></text>
+<polyline points="40,280 115,280" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="115" y="250" width="150" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="153.813" y="285.61" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>sat ±0.2</tspan></text>
+<polyline points="265,280 334,280" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<circle cx="360" cy="280" r="26" fill="#fff" stroke="#000" stroke-width="2"/>
+<path d="M341.618,261.618 L378.382,298.382 M341.618,298.382 L378.382,261.618" stroke="#000" stroke-width="1.6"/>
+<rect x="340" y="274.5" width="12" height="12" fill="#fff"/>
+<text x="338.877" y="285.5" font-size="17" font-style="normal" font-weight="bold" fill="#000"><tspan>+</tspan></text>
+<rect x="354" y="262" width="12" height="12" fill="#fff"/>
+<text x="352.877" y="273" font-size="17" font-style="normal" font-weight="bold" fill="#000"><tspan>+</tspan></text>
+<text x="60" y="130" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>T</tspan></text>
+<polyline points="100,125 260,125" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="260" y="95" width="200" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="307.715" y="131.6" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>K</tspan><tspan dy="5" font-size="14">b</tspan><tspan dy="-5">(T − T</tspan><tspan dy="5" font-size="14">0</tspan><tspan dy="-5">)</tspan></text>
+<polyline points="360,155 360,254" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="372" y="205" font-size="17" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>bias, 0 below T</tspan><tspan dy="4.2" font-size="12">0</tspan><tspan dy="-4.2"></tspan></text>
+<polyline points="386,280 500,280" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="500" y="245" width="260" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="558.056" y="286.6" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>per-motor cap</tspan></text>
+<polyline points="630,150 630,245" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="468.655" y="135" font-size="17" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>roll and pitch torque, collective, stick</tspan></text>
+<polyline points="760,280 950,280" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<circle cx="810" cy="280" r="4.5" fill="#000"/>
+<text x="818.763" y="266" font-size="18" font-style="normal" font-weight="normal" fill="#000"><tspan>yaw torque</tspan></text>
+<rect x="950" y="245" width="220" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="969.933" y="286.27" font-size="19" font-style="italic" font-weight="normal" fill="#000"><tspan>mixer, yaw column</tspan></text>
+<polyline points="1170,280 1300,280" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="1330" y="287" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>m</tspan><tspan dy="5" font-size="14">1</tspan><tspan dy="-5"> … m</tspan><tspan dy="5" font-size="14">4</tspan><tspan dy="-5"></tspan></text>
+<text x="1005.65" y="228" font-size="18" font-style="normal" font-weight="normal" fill="#000"><tspan>(+  −  +  −)</tspan></text>
+<polyline points="810,280 810,430 950,430" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="950" y="400" width="220" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1018.4" y="435.61" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>sat ±0.01</tspan></text>
+<polyline points="1060,400 1060,315" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="1075" y="365" font-size="18" font-style="normal" font-weight="normal" fill="#000"><tspan>collective adjust</tspan></text>
+<text x="830" y="500" font-size="17" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>P part = torque − bias − I,</tspan></text>
+<text x="830" y="522" font-size="17" font-style="normal" font-weight="normal" fill="#666" font-family="DejaVu Sans, Arial, sans-serif"><tspan>× −0.18</tspan></text>
+<polyline points="630,315 630,560" fill="none" stroke="#000" stroke-width="2.2" stroke-dasharray="7,5" marker-end="url(#a)"/>
+<text x="422.456" y="590" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>yaw_sat: holds the integrator of the rate PI</tspan></text>
+<text x="510.356" y="616" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>(the sat block sets it too)</tspan></text>
+<text x="40" y="670" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Cap and thrust compensation use the collective and the roll and pitch torques of the same cycle.</tspan></text>
+<text x="40" y="700" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Parameters: K</tspan><tspan dy="4.8" font-size="14">b</tspan><tspan dy="-4.8"> = 0.4, T</tspan><tspan dy="4.8" font-size="14">0</tspan><tspan dy="-4.8"> = 0.33  [YAW_BIAS_K, YAW_BIAS_T0];  cap margin 0.02  [YAW_CAP_MARGIN];  +0.04 when |stick| ≤ 0.1  [YAW_HOLD_EXTRA, YAW_LIMIT_STICK].</tspan></text>
+</svg>

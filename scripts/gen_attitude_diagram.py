@@ -63,7 +63,7 @@ d = Diagram(1740, 780, "ROLL AND PITCH ATTITUDE LOOPS (%s)" % ("predictor ON" if
 CY = 340  # main signal row
 
 # stick -> angle setpoint
-d.box(25, CY - 50, 230, 100, "Stick to angle", [kv("DEADBAND_US", deadband, " µs"), kv("MAX_ANGLE", max_angle, "°")])
+d.box(25, CY - 55, 230, 110, "Stick to angle", [kv("DEADBAND_US", deadband, " µs"), "÷ %d µs, limit ±1" % (500 - deadband), kv("MAX_ANGLE", max_angle, "°")])
 d.line([(255, CY), (330, CY)])
 d.text(293, CY + 28, "θ sp [rad]", 16, YEL)
 
@@ -118,6 +118,16 @@ d.text(1502, CY + 40, "−", 22)
 d.line([(1500, CY), (1560, CY)])
 d.text(1530, CY - 12, "τ [1]", 16, YEL)
 d.box(1560, CY - 50, 150, 100, "Mixer", ["roll, pitch,", "yaw, collective"])
+
+# the mixer's lookup table, MIX[4][3], read from controller.c
+mix = re.search(r"MIX\[4\]\[3\]\s*=\s*\{(.*?)\n\};", ctrl, re.S).group(1)
+rows = []
+for m in re.finditer(r"\{\s*(-?\d)\s*,\s*(-?\d)\s*,\s*(-?\d)\s*\}\s*,\s*//\s*(M\d)", mix):
+    rows.append([m.group(4)] + [("+" if int(v) > 0 else "−") + "1" for v in m.groups()[:3]])
+d.line([(1635, CY + 50), (1635, 435)])
+d.text(1645, 420, "τ × table", 16, YEL, anchor="start")
+d.text(1605, 452, "MIX[4][3] lookup table", 16, anchor="middle", weight="bold")
+d.table(1500, 462, 55, 28, ["", "roll", "pitch", "yaw"], rows, first_w=60)
 
 # feedback: attitude angle
 d.box(260, 590, 200, 80, "Attitude", ["roll, pitch [° → rad]"])

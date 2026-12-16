@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1960" height="770" viewBox="0 0 1960 770" font-family="DejaVu Serif, Times New Roman, serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs><rect width="100%" height="100%" fill="#fff"/>
+<text x="40" y="45" font-size="28" font-style="normal" font-weight="bold" fill="#000"><tspan>Yaw loop, detail: from the stick to the rate setpoint</tspan></text>
+<text x="40" y="236" font-size="20" font-style="normal" font-weight="normal" fill="#000"><tspan>stick, µs</tspan></text>
+<polyline points="40,250 145,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="145" y="220" width="170" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="157.073" y="255.61" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>dead band ±8 µs</tspan></text>
+<polyline points="315,250 355,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="355" y="220" width="80" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="372.086" y="256.6" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>ω</tspan><tspan dy="5" font-size="14">max</tspan><tspan dy="-5"></tspan></text>
+<polyline points="435,250 520,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="457.536" y="236" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>R(s)</tspan></text>
+<rect x="520" y="220" width="210" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="541.456" y="255.61" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>rate limit ±150 °/s²</tspan></text>
+<polyline points="730,250 800,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<circle cx="775" cy="250" r="4.5" fill="#000"/>
+<text x="790" y="205" font-size="19" font-style="italic" font-weight="normal" fill="#000"><tspan>ω</tspan><tspan dy="4.8" font-size="14">ref</tspan><tspan dy="-4.8"></tspan></text>
+<rect x="800" y="215" width="210" height="70" fill="#fff" stroke="#000" stroke-width="2"/>
+<polyline points="842.637,250 859.453,250" fill="none" stroke="#000" stroke-width="1.6"/>
+<text x="845.637" y="241" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>1</tspan></text>
+<text x="846.683" y="267" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>s</tspan></text>
+<text x="861.453" y="255.61" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>  lead ≤ 30 °</tspan></text>
+<polyline points="1010,250 1074,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="1019.65" y="236" font-size="19" font-style="italic" font-weight="normal" fill="#000"><tspan>Y</tspan><tspan dy="4.8" font-size="14">ref</tspan><tspan dy="-4.8"></tspan></text>
+<circle cx="1100" cy="250" r="26" fill="#fff" stroke="#000" stroke-width="2"/>
+<path d="M1081.62,231.618 L1118.38,268.382 M1081.62,268.382 L1118.38,231.618" stroke="#000" stroke-width="1.6"/>
+<rect x="1080" y="244.5" width="12" height="12" fill="#fff"/>
+<text x="1078.88" y="255.5" font-size="17" font-style="normal" font-weight="bold" fill="#000"><tspan>+</tspan></text>
+<rect x="1094" y="232" width="12" height="12" fill="#fff"/>
+<text x="1092.88" y="243" font-size="17" font-style="normal" font-weight="bold" fill="#000"><tspan>−</tspan></text>
+<text x="1050.14" y="150" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>H</tspan><tspan dy="5" font-size="14">ψ</tspan><tspan dy="-5">(s) Y(s)</tspan></text>
+<polyline points="1100,165 1100,224" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<polyline points="1126,250 1155,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="1155" y="220" width="120" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1174.56" y="255.61" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>sat ±90 °</tspan></text>
+<polyline points="1275,250 1355,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<circle cx="1320" cy="250" r="4.5" fill="#000"/>
+<text x="1340" y="210" font-size="19" font-style="italic" font-weight="normal" fill="#000"><tspan>e</tspan><tspan dy="4.8" font-size="14">ψ</tspan><tspan dy="-4.8"></tspan></text>
+<rect x="1355" y="220" width="70" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1378.3" y="256.6" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>A</tspan><tspan dy="5" font-size="14">p</tspan><tspan dy="-5"></tspan></text>
+<polyline points="1425,250 1455,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="1455" y="220" width="150" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1482.34" y="255.61" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>sat ±45 °/s</tspan></text>
+<polyline points="1605,250 1624,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<circle cx="1650" cy="250" r="26" fill="#fff" stroke="#000" stroke-width="2"/>
+<path d="M1631.62,231.618 L1668.38,268.382 M1631.62,268.382 L1668.38,231.618" stroke="#000" stroke-width="1.6"/>
+<rect x="1630" y="244.5" width="12" height="12" fill="#fff"/>
+<text x="1628.88" y="255.5" font-size="17" font-style="normal" font-weight="bold" fill="#000"><tspan>+</tspan></text>
+<rect x="1644" y="232" width="12" height="12" fill="#fff"/>
+<text x="1642.88" y="243" font-size="17" font-style="normal" font-weight="bold" fill="#000"><tspan>+</tspan></text>
+<polyline points="1676,250 1705,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<rect x="1705" y="220" width="130" height="60" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1722.34" y="255.61" font-size="17" font-style="italic" font-weight="normal" fill="#000"><tspan>sat ±90 °/s</tspan></text>
+<polyline points="1835,250 1925,250" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="1863.77" y="236" font-size="20" font-style="italic" font-weight="normal" fill="#000"><tspan>ω</tspan><tspan dy="5" font-size="14">sp</tspan><tspan dy="-5"></tspan></text>
+<polyline points="775,250 775,100 1650,100 1650,224" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<polyline points="1320,250 1320,370 905,370 905,285" fill="none" stroke="#000" stroke-width="2.2" marker-end="url(#a)"/>
+<text x="1016.91" y="398" font-size="19" font-style="italic" font-weight="normal" fill="#000"><tspan>reference ← ψ + e</tspan><tspan dy="4.8" font-size="14">ψ</tspan><tspan dy="-4.8"></tspan></text>
+<text x="40" y="470" font-size="22" font-style="normal" font-weight="bold" fill="#000"><tspan>What each block does</tspan></text>
+<text x="60" y="510" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Dead band: a stick within ±8 µs of centre is zero; outside it the value grows from zero (continuous at the edge) to ±1 at ±500 µs.</tspan></text>
+<text x="60" y="540" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>ω</tspan><tspan dy="4.8" font-size="14">max</tspan><tspan dy="-4.8"> = 90 °/s turns the stick into a yaw rate R(s)  [MAX_YAW_RATE].</tspan></text>
+<text x="60" y="570" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Rate limit: the reference rate ω</tspan><tspan dy="4.8" font-size="14">ref</tspan><tspan dy="-4.8"> follows R(s) with at most 150 °/s², about what the motors can turn the quad with  [YAW_REF_ACCEL].</tspan></text>
+<text x="60" y="600" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Lead stop: the reference integrates ω</tspan><tspan dy="4.8" font-size="14">ref</tspan><tspan dy="-4.8">, but not while it would be more than 30 ° ahead of the drone (it may always move back)  [YAW_LEAD_MAX].</tspan></text>
+<text x="60" y="630" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>e</tspan><tspan dy="4.8" font-size="14">ψ</tspan><tspan dy="-4.8"> = reference − heading, the shortest way round; beyond ±90 ° it is clamped and the reference is reset to ψ + e</tspan><tspan dy="4.8" font-size="14">ψ</tspan><tspan dy="-4.8">, i.e. dragged along behind  [YAW_ERR_MAX].</tspan></text>
+<text x="60" y="660" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>A</tspan><tspan dy="4.8" font-size="14">p</tspan><tspan dy="-4.8"> = 1.5 rad/s per rad turns e</tspan><tspan dy="4.8" font-size="14">ψ</tspan><tspan dy="-4.8"> into a correction, limited to ±45 °/s  [YAW_ANGLE_P, YAW_CORR_MAX]; the reference rate ω</tspan><tspan dy="4.8" font-size="14">ref</tspan><tspan dy="-4.8"> is added on top.</tspan></text>
+<text x="60" y="690" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>The sum is limited to ±90 °/s: this is the rate setpoint ω</tspan><tspan dy="4.8" font-size="14">sp</tspan><tspan dy="-4.8"> of the rate loop  [MAX_YAW_RATE].</tspan></text>
+<text x="60" y="720" font-size="19" font-style="normal" font-weight="normal" fill="#000"><tspan>Below lift-off (collective under 1385 µs) the reference is the current heading and the stick sets the rate directly; none of this acts.</tspan></text>
+</svg>
