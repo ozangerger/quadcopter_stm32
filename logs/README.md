@@ -53,7 +53,7 @@ The numbers match the tabs of the "Quadcopter Test Reports" artifact.
 | 45 | `flight_45.csv` | 4 | 1 s | none (USB) | SwA | bench arming without battery |
 | 46 | `flight_46.csv` | 4 | 58 s | none (USB) | SwA | bench, height help lifted by hand: stick too low, it never engaged |
 | 47 | `flight_47.csv` | 4 | 45 s | none (USB) | SwA | bench, height help engaged and released by height; full throttle held the correction at its +60 µs limit, so its direction was not checked |
-| 48 | `flight_48.csv` | 4 | 18 s | 12.06 → 11.63 | rotating too fast | predictor always on, height help on SwD (never switched on); rear-left (M3) lost thrust at 17.6 s: crash. Rear-left ESC found burnt and the solder gone at its motor plug; cause not established |
+| 48 | `flight_48.csv` | 4 | 18 s | 12.06 → 11.63 | rotating too fast | predictor always on, height help on SwD (never switched on); rear-left (M3) lost thrust at 17.6 s: crash. Rear-left ESC found burnt and the solder gone at its motor plug; cause mainly a faulty solder joint on a thin wire |
 | 49 | `flight_49.csv` | 4 | 6 s | 12.02 → unplugged | radio link lost | arming after the crash, props off: the rear-left ESC burnt, battery voltage fell with the motors commanded off |
 | 50 | `flight_50.csv` | 4 | 39 s | 12.50 → 12.40 | SwA | first run after replacing the rear-left ESC, predictor and altitude hold disabled; short throttle-ups |
 | 51 | `flight_51.csv` | 4 | 29 s | 12.44 → 12.27 | SwA | flight after the repair, about 23 s airborne up to 1.3 m; motor balance as in flights 42 and 43 |
